@@ -15,7 +15,7 @@ import { DocumentPreview } from "./DocumentPreview";
 
 function detail(d: ContractorDocRow): string {
   if (d.status === "missing") return "Not on file";
-  return [d.carrier, d.reference].filter(Boolean).join(" · ") || "—";
+  return [d.carrier, d.reference].filter(Boolean).join(" · ") || `Received ${formatDate(d.receivedOn)}`;
 }
 
 /** The one-line summary: "2 need attention: COI expires in 12 days · W-9 missing". */
