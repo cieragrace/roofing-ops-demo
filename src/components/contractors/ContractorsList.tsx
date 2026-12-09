@@ -82,7 +82,7 @@ export function ContractorsList() {
         title={heading}
         action={
           (show !== "all" || sort !== "default") && (
-            <Link href="/contractors/" replace scroll={false} className="text-sm font-medium text-wine hover:underline">
+            <Link href="/contractors/" replace scroll={false} className="inline-flex min-h-10 items-center px-1 text-sm font-medium text-wine hover:underline">
               Show all
             </Link>
           )

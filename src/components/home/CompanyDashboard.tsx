@@ -13,14 +13,14 @@ const LABEL = "text-[0.68rem] font-medium uppercase tracking-[0.18em] text-gold-
 
 function Legend() {
   return (
-    <ul className="flex items-center gap-5 text-xs text-chart-ink">
+    <ul className="flex items-center gap-3 text-xs text-chart-ink">
       <li>
-        <Link href={jobsHref({ type: "replace" })} className="inline-flex items-center gap-2 rounded hover:text-wine">
+        <Link href={jobsHref({ type: "replace" })} className="inline-flex min-h-10 items-center gap-2 rounded px-1 hover:text-wine">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-replace" aria-hidden="true" /> Replace
         </Link>
       </li>
       <li>
-        <Link href={jobsHref({ type: "repair" })} className="inline-flex items-center gap-2 rounded hover:text-wine">
+        <Link href={jobsHref({ type: "repair" })} className="inline-flex min-h-10 items-center gap-2 rounded px-1 hover:text-wine">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-repair" aria-hidden="true" /> Repair
         </Link>
       </li>

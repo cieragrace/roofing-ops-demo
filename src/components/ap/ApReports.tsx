@@ -163,7 +163,7 @@ export function ApReports() {
         {(bucket || show !== "all") && (
           <p className="mb-4 text-sm text-ink-soft">
             Showing {view === "ap" ? AGING_LABELS[bucket!] : show === "week" ? "due this week" : "carried over"} only.{" "}
-            <button type="button" className="font-medium text-wine hover:underline" onClick={() => go({ bucket: null, show: null })}>
+            <button type="button" className="-my-2 inline-flex min-h-10 items-center px-1 font-medium text-wine hover:underline" onClick={() => go({ bucket: null, show: null })}>
               Show all
             </button>
           </p>
