@@ -1,0 +1,28 @@
+"use client";
+
+// The demo's in-session actions. State lives in the in-browser SQLite database
+// (see src/lib/db); these actions run real SQL against it and every
+// `useQuery` refreshes. Nothing is persisted: a refresh gives a fresh demo.
+
+import { useMemo } from "react";
+import type { PermissionId, RoleId } from "@/data/types";
+import { useDemoDb } from "@/lib/db/DemoDbProvider";
+import { markInvoicePaid, togglePermission } from "@/lib/db/queries";
+
+export interface DemoStore {
+  /** UPDATE invoices SET status = 'paid', paid_at = <demo today>. No-op if already paid. */
+  markInvoicePaid: (id: string) => void;
+  /** INSERT or DELETE one role_permissions row. */
+  togglePermission: (role: RoleId, permission: PermissionId) => void;
+}
+
+export function useDemoStore(): DemoStore {
+  const { write } = useDemoDb();
+  return useMemo(
+    () => ({
+      markInvoicePaid: (id) => write((db) => markInvoicePaid(db, id)),
+      togglePermission: (role, permission) => write((db) => togglePermission(db, role, permission)),
+    }),
+    [write],
+  );
+}
