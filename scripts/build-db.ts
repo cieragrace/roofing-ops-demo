@@ -9,8 +9,10 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import {
+  contractorDocuments,
   contractors,
   DEMO_TODAY,
+  requiredDocuments,
   initialPermissionMatrix,
   inspectionLog,
   inventory,
@@ -58,6 +60,11 @@ async function main() {
 
   insertAll(db, "contractors", ["id", "name", "trade", "contact_name", "email", "phone", "address", "city_line", "terms_days", "since", "sort_order"],
     contractors.map((c, i) => [c.id, c.name, c.trade, c.contactName, c.email, c.phone, c.address, c.cityLine, c.termsDays, c.since, i + 1]));
+
+  insertAll(db, "contractor_required_documents", ["contractor_id", "doc_type"],
+    requiredDocuments.flatMap((r) => r.types.map((t): [string, string] => [r.contractorId, t])));
+  insertAll(db, "contractor_documents", ["contractor_id", "doc_type", "carrier", "reference", "is_exemption", "received_on", "expires_on"],
+    contractorDocuments.map((d) => [d.contractorId, d.docType, d.carrier ?? null, d.reference ?? null, d.isExemption ? 1 : 0, d.receivedOn, d.expiresOn]));
 
   insertAll(db, "price_items", ["id", "sku", "name", "category", "unit", "price_cents", "coverage", "units_per_square", "sort_order"],
     priceList.map((p, i) => [p.id, p.sku, p.name, p.category, p.unit, p.priceCents, p.coverage ?? null, p.unitsPerSquare ?? null, i + 1]));

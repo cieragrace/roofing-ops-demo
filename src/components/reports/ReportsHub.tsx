@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import {
+  getComplianceIssues,
   getContractorSummaries,
   getPermitAudit,
   getPmProductionSummary,
@@ -16,6 +17,7 @@ const DESCRIPTIONS = [
   "Jobs, squares, average contract and repair share for each project manager.",
   "What each contractor has been paid and what is still due.",
   "Jobs with a missing permit or inspection, and permit coverage by municipality.",
+  "Contractor documents that are expiring, expired or missing, with a link to each contractor.",
 ];
 
 export function ReportsHub() {
@@ -23,6 +25,7 @@ export function ReportsHub() {
   const pms = useQuery(getPmProductionSummary, []);
   const contractors = useQuery(getContractorSummaries, []);
   const audit = useQuery(getPermitAudit, []);
+  const docIssues = useQuery(getComplianceIssues, []);
 
   const built = months.reduce((a, m) => a + m.replace + m.repair, 0);
   const busiest = months.reduce((best, m) => (m.replace + m.repair > best.replace + best.repair ? m : best), months[0]);
@@ -35,6 +38,7 @@ export function ReportsHub() {
     { value: `${pms.length} project managers`, hint: top ? `Highest contract value: ${top.firstName} (${formatMoneyCompact(top.contractCents)})` : "" },
     { value: `${formatMoneyCompact(paid)} paid`, hint: `${formatMoneyCompact(due)} still due across ${contractors.length} contractors` },
     { value: `${audit.length} open ${audit.length === 1 ? "gap" : "gaps"}`, hint: `${formatNumber(new Set(audit.map((a) => a.jobId)).size)} jobs need a permit or inspection check` },
+    { value: `${docIssues.length} ${docIssues.length === 1 ? "document" : "documents"} to chase`, hint: `${new Set(docIssues.map((d) => d.contractorId)).size} contractors affected` },
   ];
 
   return (

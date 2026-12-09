@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
-import { contractors, invoices, jobs, municipalities, permissions, pms, priceList, roles, users } from "../src/data";
+import { contractorDocuments, contractors, requiredDocuments, invoices, jobs, municipalities, permissions, pms, priceList, roles, users } from "../src/data";
 import * as q from "../src/lib/db/queries";
 
 async function main() {
@@ -103,6 +103,42 @@ async function main() {
   assert.ok(q.getInspectionSchedule(db, "lakewood").every((r) => r.muniId === "lakewood"));
   for (const row of q.getPermitAudit(db)) assert.ok(q.getJob(db, row.jobId));
   assert.equal(q.getPermitCoverage(db).reduce((a, r) => a + r.jobs, 0), jobs.length);
+
+  // Contractor compliance documents.
+  const docRows = q.getContractorDocuments(db);
+  assert.equal(docRows.length, requiredDocuments.reduce((a, r) => a + r.types.length, 0));
+  assert.equal(docRows.filter((d) => d.status !== "missing").length, contractorDocuments.length);
+  const docStatus = (cid: string, type: string) => q.getContractorDocuments(db, cid).find((d) => d.docType === type);
+  assert.equal(docStatus("aspen-ash", "coi")?.status, "expiring");
+  assert.equal(docStatus("aspen-ash", "coi")?.daysLeft, 12);
+  assert.equal(docStatus("lantern-hill", "workers_comp")?.status, "expired");
+  assert.equal(docStatus("wren-thistle", "w9")?.status, "missing");
+  assert.equal(docStatus("copper-finch", "agreement")?.status, "missing");
+  assert.equal(docStatus("copper-finch", "workers_comp")?.status, "expiring");
+  assert.equal(docStatus("marigold-metal", "workers_comp")?.isExemption, true);
+  assert.equal(docStatus("marigold-metal", "license"), undefined, "license only where the trade needs one");
+  const summaries = q.getComplianceSummaries(db);
+  assert.equal(summaries.length, contractors.length);
+  assert.equal(summaries.filter((s) => s.issues === 0).length, 2);
+  assert.equal(summaries.reduce((a, s) => a + s.issues, 0), q.getComplianceIssues(db).length);
+  assert.equal(summaries.find((s) => s.contractorId === "copper-finch")?.issues, 2);
+
+  // Mark received: a missing W-9 is inserted, an expired certificate is renewed; both turn current.
+  q.markDocumentReceived(db, "wren-thistle", "w9");
+  assert.equal(docStatus("wren-thistle", "w9")?.status, "current");
+  assert.equal(docStatus("wren-thistle", "w9")?.expiresOn, null);
+  q.markDocumentReceived(db, "lantern-hill", "workers_comp");
+  assert.equal(docStatus("lantern-hill", "workers_comp")?.status, "current");
+  assert.equal(docStatus("lantern-hill", "workers_comp")?.reference, "POL-DEMO-WC-31650", "renewal keeps the policy number");
+  q.markDocumentReceived(db, "copper-finch", "agreement");
+  assert.equal(docStatus("copper-finch", "agreement")?.status, "current");
+  assert.equal(q.getContractorDocuments(db).length, docRows.length, "marking received never adds a requirement");
+  assert.equal(q.getComplianceSummaries(db).reduce((a, s) => a + s.issues, 0), summaries.reduce((a, s) => a + s.issues, 0) - 3);
+  // A type a contractor does not need is ignored, and the table refuses stray documents.
+  q.markDocumentReceived(db, "marigold-metal", "license");
+  assert.equal(docStatus("marigold-metal", "license"), undefined);
+  assert.throws(() => db.run("INSERT INTO contractor_documents (contractor_id, doc_type, received_on, expires_on) VALUES ('marigold-metal', 'license', '2026-01-01', '2027-01-01')"));
+  assert.throws(() => db.run("UPDATE contractor_documents SET expires_on = NULL WHERE doc_type = 'coi'"));
 
   console.log(`db:check passed (${after.count} invoices, ${after.dueCount} due, ${stats.roofs} jobs)`);
   db.close();

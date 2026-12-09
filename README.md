@@ -23,7 +23,7 @@ Those answers usually live in spreadsheets, inboxes and one person's memory. Thi
 | **Dashboard** | Replacements and repairs per project manager, with totals. Every bar and tile drills into the matching job list. |
 | **Estimating** | Working replacement and repair bid calculators priced from the supplier list. Live line items, overhead and tax, and a printable bid. |
 | **AP / Payroll** | Open invoices by contractor with aging buckets, and what is payable for each pay week. Mark Paid updates every total in the app. |
-| **Contractors** | Paid and due per contractor, invoice history, and a printed-style invoice page with print CSS. |
+| **Contractors** | Paid and due per contractor, invoice history, and a printed-style invoice page with print CSS. Each contractor page also shows required compliance documents (W-9, insurance, workers' comp, agreement, license) with expiring, expired and missing ones flagged, and Mark received updates the list and a compliance report. |
 | **Materials & Pricing** | Supplier price list linked to inventory, with reorder points and low-stock flags. |
 | **GM Tracker** | Jobs in each stage from sold to closed, average days in stage, and a project manager by stage matrix. |
 | **Licensing, Permits & Codes** | License status per municipality, code notes, permit steps, required inspections and the inspection log. |

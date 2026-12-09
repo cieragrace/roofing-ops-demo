@@ -5,13 +5,15 @@
 // `useQuery` refreshes. Nothing is persisted: a refresh gives a fresh demo.
 
 import { useMemo } from "react";
-import type { PermissionId, RoleId } from "@/data/types";
+import type { DocType, PermissionId, RoleId } from "@/data/types";
 import { useDemoDb } from "@/lib/db/DemoDbProvider";
-import { markInvoicePaid, togglePermission } from "@/lib/db/queries";
+import { markDocumentReceived, markInvoicePaid, togglePermission } from "@/lib/db/queries";
 
 export interface DemoStore {
   /** UPDATE invoices SET status = 'paid', paid_date = <demo today>. No-op if already paid. */
   markInvoicePaid: (id: string) => void;
+  /** INSERT (or renew by UPDATE) the contractor's document of this type, received today; expires in a year (W-9: never). */
+  markDocumentReceived: (contractorId: string, docType: DocType) => void;
   /** INSERT or DELETE one role_permissions row. */
   togglePermission: (role: RoleId, permission: PermissionId) => void;
 }
@@ -21,6 +23,7 @@ export function useDemoStore(): DemoStore {
   return useMemo(
     () => ({
       markInvoicePaid: (id) => write((db) => markInvoicePaid(db, id)),
+      markDocumentReceived: (contractorId, docType) => write((db) => markDocumentReceived(db, contractorId, docType)),
       togglePermission: (role, permission) => write((db) => togglePermission(db, role, permission)),
     }),
     [write],

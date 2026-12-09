@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ContractorDocuments } from "./ContractorDocuments";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -58,6 +59,8 @@ export function ContractorDetail({ id }: { id: string }) {
         <StatTile label="Average invoice" value={formatMoney(summary.avgCents, { cents: false })} hint="Across all invoices" href={`/contractors/${id}/?show=all#contractor-invoices`} />
         <StatTile label="Last paid" value={lastPaid ? formatDate(lastPaid) : "None yet"} hint="Most recent payment" href={`/contractors/${id}/?show=paid#contractor-invoices`} className="col-span-2 lg:col-span-1" />
       </div>
+
+      <ContractorDocuments contractor={summary} />
 
       <Card id="contractor-invoices" padding="none" title="Invoices" className="scroll-mt-20" action={
         <div role="group" aria-label="Filter invoices" className="flex gap-4 text-sm">

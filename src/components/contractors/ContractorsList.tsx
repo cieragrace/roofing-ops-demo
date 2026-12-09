@@ -6,13 +6,29 @@ import { Card } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatTile } from "@/components/ui/StatTile";
 import { useQuery } from "@/lib/db/DemoDbProvider";
-import { getContractorSummaries, type ContractorSummary } from "@/lib/db/queries";
+import { getComplianceSummaries, getContractorSummaries, type ComplianceSummary, type ContractorSummary } from "@/lib/db/queries";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { plural } from "./DocStatus";
 
-const columns: Column<ContractorSummary>[] = [
+type Row = ContractorSummary & { docs: ComplianceSummary };
+
+/** "All current" or "2 issues", colored by the worst problem. */
+function DocsLabel({ docs }: { docs: ComplianceSummary }) {
+  const tone = docs.issues === 0 ? "sage" : docs.expired + docs.missing > 0 ? "wine" : "gold";
+  return (
+    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium", tone === "sage" && "text-sage", tone === "wine" && "text-wine", tone === "gold" && "text-gold-deep")}>
+      <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", tone === "sage" && "bg-sage", tone === "wine" && "bg-wine", tone === "gold" && "bg-gold")} />
+      {docs.issues === 0 ? "All current" : plural(docs.issues, "issue", "issues")}
+    </span>
+  );
+}
+
+const columns: Column<Row>[] = [
   { key: "name", header: "Contractor", primary: true, cell: (c) => c.name },
   { key: "trade", header: "Trade", cell: (c) => c.trade },
   { key: "count", header: "Invoices", align: "right", cell: (c) => formatNumber(c.count) },
+  { key: "docs", header: "Documents", mobile: "aside", cell: (c) => <DocsLabel docs={c.docs} /> },
   { key: "paid", header: "Paid this year", align: "right", mobile: "hidden", cell: (c) => formatMoney(c.paidCents, { cents: false }) },
   {
     key: "due",
@@ -29,26 +45,35 @@ const columns: Column<ContractorSummary>[] = [
 /** Contractor list. `?show=due` keeps contractors with open invoices; `?sort=paid` orders by paid. */
 export function ContractorsList() {
   const params = useSearchParams();
-  const show = params.get("show") === "due" ? "due" : "all";
+  const showParam = params.get("show");
+  const show = showParam === "due" || showParam === "issues" ? showParam : "all";
   const sort = params.get("sort") === "paid" ? "paid" : "default";
 
-  const all = useQuery(getContractorSummaries, []);
+  const summaries = useQuery(getContractorSummaries, []);
+  const compliance = useQuery(getComplianceSummaries, []);
+  const all: Row[] = summaries.map((c) => ({
+    ...c,
+    docs: compliance.find((d) => d.contractorId === c.id) ?? { contractorId: c.id, contractorName: c.name, required: 0, current: 0, expiring: 0, expired: 0, missing: 0, issues: 0 },
+  }));
+  const issueTotal = compliance.reduce((a, d) => a + d.issues, 0);
+  const withIssues = compliance.filter((d) => d.issues > 0).length;
   const active = all.filter((c) => c.count > 0);
   const totalPaid = all.reduce((a, c) => a + c.paidCents, 0);
   const totalDue = all.reduce((a, c) => a + c.dueCents, 0);
   const withDue = all.filter((c) => c.dueCents > 0).length;
 
-  let rows = show === "due" ? all.filter((c) => c.dueCents > 0) : all;
+  let rows = show === "due" ? all.filter((c) => c.dueCents > 0) : show === "issues" ? all.filter((c) => c.docs.issues > 0) : all;
   if (sort === "paid") rows = [...rows].sort((a, b) => b.paidCents - a.paidCents);
 
   const heading =
-    show === "due" ? `Contractors with open invoices (${rows.length})` : sort === "paid" ? "All contractors, by amount paid" : "All contractors";
+    show === "due" ? `Contractors with open invoices (${rows.length})` : show === "issues" ? `Contractors with document issues (${rows.length})` : sort === "paid" ? "All contractors, by amount paid" : "All contractors";
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <StatTile label="Paid this year" value={formatMoney(totalPaid, { cents: false })} hint="Highest paid first" href="/contractors/?sort=paid" />
         <StatTile label="Due now" value={formatMoney(totalDue, { cents: false })} hint={`${withDue} contractors with open invoices`} href="/contractors/?show=due" />
+        <StatTile label="Compliance issues" value={formatNumber(issueTotal)} hint={issueTotal ? `Across ${plural(withIssues, "contractor", "contractors")}` : "All documents current"} href="/contractors/?show=issues" />
         <StatTile label="Active contractors" value={formatNumber(active.length)} hint="Invoiced this year" href="/contractors/" />
       </div>
 
