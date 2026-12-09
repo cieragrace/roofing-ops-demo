@@ -51,12 +51,19 @@ CREATE TABLE price_items (
   sort_order       INTEGER NOT NULL UNIQUE
 ) WITHOUT ROWID;
 
+-- Warehouse stock for price-list items that are shelved. Special-order items have no row.
 CREATE TABLE inventory (
-  item_id       TEXT PRIMARY KEY REFERENCES price_items (id) ON DELETE CASCADE,
-  on_hand       INTEGER NOT NULL CHECK (on_hand >= 0),
-  reorder_point INTEGER NOT NULL CHECK (reorder_point >= 0),
-  location      TEXT NOT NULL,
-  last_counted  TEXT NOT NULL CHECK (last_counted GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
+  item_id          TEXT PRIMARY KEY REFERENCES price_items (id) ON DELETE CASCADE,
+  -- Count before the first recorded move. on_hand = opening_on_hand + the signed sum of the move lines.
+  opening_on_hand  INTEGER NOT NULL CHECK (opening_on_hand >= 0),
+  -- Maintained by trg_move_line_stock; a pull that would take it below zero is rejected.
+  on_hand          INTEGER NOT NULL CHECK (on_hand >= 0),
+  reorder_point    INTEGER NOT NULL CHECK (reorder_point >= 0),
+  location         TEXT NOT NULL,
+  last_counted     TEXT NOT NULL CHECK (last_counted GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  -- NULL = not priced yet. Flagged in the app and left out of stock value.
+  unit_cost_cents  INTEGER CHECK (unit_cost_cents IS NULL OR unit_cost_cents >= 0),
+  do_not_reorder   INTEGER NOT NULL DEFAULT 0 CHECK (do_not_reorder IN (0, 1))
 ) WITHOUT ROWID;
 
 -- ---------------------------------------------------------------- municipalities
@@ -315,3 +322,47 @@ CREATE VIEW material_order_totals AS
 SELECT order_id, COUNT(*) AS line_count, SUM(qty * unit_cents) AS materials_cents
 FROM material_order_lines
 GROUP BY order_id;
+
+-- ---------------------------------------------------------------- inventory moves
+
+CREATE TABLE inventory_moves (
+  id       TEXT PRIMARY KEY,
+  -- pull: warehouse to job. return: job to warehouse. adjustment: count correction. receive: supplier delivery.
+  type     TEXT NOT NULL CHECK (type IN ('pull', 'return', 'adjustment', 'receive')),
+  moved_on TEXT NOT NULL CHECK (moved_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  job_id   TEXT REFERENCES jobs (id),
+  -- The material order a receive came from. At most one receive per order.
+  order_id TEXT REFERENCES material_orders (id),
+  note     TEXT NOT NULL DEFAULT '',
+  -- A pull or return belongs to a job; the other two do not.
+  CHECK ((type IN ('pull', 'return') AND job_id IS NOT NULL) OR (type IN ('adjustment', 'receive') AND job_id IS NULL)),
+  CHECK (order_id IS NULL OR type = 'receive')
+) WITHOUT ROWID;
+
+CREATE INDEX idx_inventory_moves_job ON inventory_moves (job_id);
+CREATE UNIQUE INDEX idx_inventory_moves_receipt ON inventory_moves (order_id) WHERE order_id IS NOT NULL;
+
+CREATE TABLE inventory_move_lines (
+  move_id      TEXT NOT NULL REFERENCES inventory_moves (id) ON DELETE CASCADE,
+  item_id      TEXT NOT NULL REFERENCES inventory (item_id),
+  -- Positive for pull, return and receive. A signed difference for an adjustment (never zero).
+  qty          INTEGER NOT NULL CHECK (qty <> 0),
+  -- The counted quantity, for adjustments only.
+  counted_qty  INTEGER CHECK (counted_qty IS NULL OR counted_qty >= 0),
+  PRIMARY KEY (move_id, item_id)
+) WITHOUT ROWID;
+
+CREATE INDEX idx_inventory_move_lines_item ON inventory_move_lines (item_id);
+
+-- Every line changes stock the moment it is inserted: a pull takes it out, the other types add
+-- the quantity (signed for an adjustment). An adjustment also stamps the count date.
+CREATE TRIGGER trg_move_line_stock AFTER INSERT ON inventory_move_lines
+BEGIN
+  UPDATE inventory
+  SET on_hand = on_hand + (SELECT CASE m.type WHEN 'pull' THEN -NEW.qty ELSE NEW.qty END FROM inventory_moves m WHERE m.id = NEW.move_id),
+      last_counted = CASE
+        WHEN (SELECT m.type FROM inventory_moves m WHERE m.id = NEW.move_id) = 'adjustment'
+        THEN MAX(last_counted, (SELECT m.moved_on FROM inventory_moves m WHERE m.id = NEW.move_id))
+        ELSE last_counted END
+  WHERE item_id = NEW.item_id;
+END;

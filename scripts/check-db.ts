@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
-import { contractors, DEMO_TODAY, invoices, jobMeasurements, jobs, materialOrders, municipalities, permissions, pms, priceList, roles, users } from "../src/data";
+import { contractors, DEMO_TODAY, inventory, inventoryMoves, invoices, jobMeasurements, jobs, materialOrders, municipalities, permissions, pms, priceList, roles, SPECIAL_ORDER_ITEM_IDS, users } from "../src/data";
 import { periodRange } from "../src/lib/periods";
 import * as so from "../src/lib/smart-order";
 import * as q from "../src/lib/db/queries";
@@ -50,7 +50,20 @@ async function main() {
     assert.equal(inv.totalCents, inv.lines.reduce((n, l) => n + Math.round(l.qty * l.unitCents), 0));
   }
   assert.equal(q.getPriceList(db).length, priceList.length);
-  assert.equal(q.getInventory(db).length, priceList.length);
+  assert.equal(q.getInventory(db).length, priceList.length - SPECIAL_ORDER_ITEM_IDS.length);
+  // Inventory: on hand is the opening count plus every move line (a pull takes stock out), and the seed agrees.
+  const drift = q.all<{ itemId: string }>(
+    db,
+    `SELECT i.item_id AS itemId FROM inventory i
+     WHERE i.on_hand <> i.opening_on_hand + COALESCE((
+       SELECT SUM(CASE m.type WHEN 'pull' THEN -l.qty ELSE l.qty END)
+       FROM inventory_move_lines l JOIN inventory_moves m ON m.id = l.move_id WHERE l.item_id = i.item_id), 0)`,
+  );
+  assert.deepEqual(drift, []);
+  assert.deepEqual(q.getInventory(db).map((r) => [r.itemId, r.onHand]), inventory.map((r) => [r.itemId, r.onHand]));
+  assert.equal(q.all(db, "SELECT 1 FROM inventory_moves").length, inventoryMoves.length);
+  assert.ok(inventoryMoves.length >= 15 && inventoryMoves.every((m) => m.movedOn <= DEMO_TODAY));
+  assert.deepEqual(new Set(inventoryMoves.map((m) => m.type)), new Set(["pull", "return", "adjustment", "receive"]));
   assert.equal(q.getMunicipalities(db).length, municipalities.length);
   assert.equal(q.getMunicipality(db, "golden")?.permit.steps.length, 5);
   assert.equal(q.getInspectionLog(db).length, municipalities.reduce((a, m) => a + m.inspectionLog.length, 0));

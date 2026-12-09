@@ -522,26 +522,40 @@ export function getPriceList(db: Database): PriceItem[] {
   ).map((r) => ({ ...r, coverage: r.coverage ?? undefined, unitsPerSquare: r.unitsPerSquare ?? undefined }));
 }
 
-/** An inventory row joined to its price-list item. `low` = at or below the reorder point. */
+/**
+ * An inventory row joined to its price-list item. `low` = at or below the reorder point.
+ * `valueCents` is on hand times unit cost (0 when `unpriced`).
+ */
 export interface InventoryItemRow extends InventoryRow {
   sku: string;
   name: string;
   category: string;
   unit: string;
+  /** The supplier's list price (the Material costs tab). Unit cost is what stock is valued at. */
   priceCents: number;
   low: boolean;
+  unpriced: boolean;
+  valueCents: number;
 }
 
 export function getInventory(db: Database): InventoryItemRow[] {
-  return all<Omit<InventoryItemRow, "low"> & { low: number }>(
+  type Raw = Omit<InventoryItemRow, "low" | "unpriced" | "doNotReorder" | "valueCents"> & { low: number; doNotReorder: number };
+  return all<Raw>(
     db,
-    `SELECT 'inv-' || i.item_id AS id, i.item_id AS itemId, i.on_hand AS onHand,
+    `SELECT 'inv-' || i.item_id AS id, i.item_id AS itemId, i.on_hand AS onHand, i.opening_on_hand AS openingOnHand,
             i.reorder_point AS reorderPoint, i.location, i.last_counted AS lastCounted,
+            i.unit_cost_cents AS unitCostCents, i.do_not_reorder AS doNotReorder,
             p.sku, p.name, p.category, p.unit, p.price_cents AS priceCents,
             i.on_hand <= i.reorder_point AS low
      FROM inventory i JOIN price_items p ON p.id = i.item_id
      ORDER BY p.sort_order`,
-  ).map((r) => ({ ...r, low: r.low === 1 }));
+  ).map((r) => ({
+    ...r,
+    doNotReorder: r.doNotReorder === 1,
+    low: r.low === 1,
+    unpriced: r.unitCostCents === null,
+    valueCents: (r.unitCostCents ?? 0) * r.onHand,
+  }));
 }
 
 /* ========================================================== Municipalities */
