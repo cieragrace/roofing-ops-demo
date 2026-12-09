@@ -50,7 +50,8 @@ interface DataTableProps<T> {
  * Card line 1 is the primary column plus any "title" columns; line 2 is the muted
  * "meta" columns with one "trailing" amount or status at the right.
  * With `rowHref` the whole row is clickable through a stretched link on the
- * primary cell. Buttons inside other cells need `className="relative z-10"`.
+ * primary cell. Pick one kind of target per table: a row link, or links inside
+ * cells, never both. A button in a row-link table needs `className="relative z-10"`.
  */
 export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, empty, className }: DataTableProps<T>) {
   const primary = columns.find((c) => c.primary) ?? columns[0];

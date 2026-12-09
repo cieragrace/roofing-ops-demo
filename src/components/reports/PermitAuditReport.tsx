@@ -17,7 +17,8 @@ const ISSUE: Record<PermitAuditIssue, { label: string; detail: string }> = {
   "failed-final": { label: "Failed final", detail: "Failed a final inspection, no pass since." },
 };
 
-const LINK = "relative z-10 text-wine hover:underline";
+// Each table has one kind of link target: the whole row (gaps) or links in cells (coverage). Never both.
+const LINK = "text-wine hover:underline";
 
 const gapColumns: Column<PermitAuditRow>[] = [
   {
@@ -31,30 +32,23 @@ const gapColumns: Column<PermitAuditRow>[] = [
     ),
   },
   { key: "issue", header: "Gap", cell: (r) => <span title={ISSUE[r.issue].detail} className="font-medium text-wine">{ISSUE[r.issue].label}</span> },
+  { key: "muni", header: "Municipality", cell: (r) => r.muniName },
+  { key: "pm", header: "PM", mobile: "hidden", cell: (r) => r.pmName },
+  { key: "stage", header: "Stage", mobile: "hidden", cell: (r) => STAGE_LABELS[r.stage] },
+  { key: "since", header: "Since", align: "right", cell: (r) => `${formatDateShort(r.sinceDate)} · ${formatDays(r.daysOpen)}` },
+];
+
+const coverageColumns: Column<PermitCoverageRow>[] = [
   {
     key: "muni",
     header: "Municipality",
+    primary: true,
     cell: (r) => (
       <Link href={`/licensing/${r.muniId}/`} className={LINK}>
         {r.muniName}
       </Link>
     ),
   },
-  {
-    key: "pm",
-    header: "PM",
-    cell: (r) => (
-      <Link href={jobsHref({ pm: r.pmId })} className={LINK}>
-        {r.pmName}
-      </Link>
-    ),
-  },
-  { key: "stage", header: "Stage", cell: (r) => STAGE_LABELS[r.stage] },
-  { key: "since", header: "Since", align: "right", cell: (r) => `${formatDateShort(r.sinceDate)} · ${formatDays(r.daysOpen)}` },
-];
-
-const coverageColumns: Column<PermitCoverageRow>[] = [
-  { key: "muni", header: "Municipality", primary: true, cell: (r) => r.muniName },
   {
     key: "jobs",
     header: "Jobs",
@@ -66,8 +60,8 @@ const coverageColumns: Column<PermitCoverageRow>[] = [
     ),
   },
   { key: "permitted", header: "Permits pulled", align: "right", cell: (r) => r.permitted },
-  { key: "finals", header: "Finals passed", align: "right", cell: (r) => r.finalsPassed },
-  { key: "failures", header: "Failed inspections", align: "right", cell: (r) => r.failures },
+  { key: "finals", header: "Finals passed", align: "right", mobile: "trailing", mobileLabel: true, cell: (r) => r.finalsPassed },
+  { key: "failures", header: "Failed inspections", align: "right", mobile: "hidden", cell: (r) => r.failures },
 ];
 
 export function PermitAuditReport() {
@@ -102,8 +96,7 @@ export function PermitAuditReport() {
           columns={coverageColumns}
           rows={coverage}
           rowKey={(r) => r.muniId}
-          rowHref={(r) => `/licensing/${r.muniId}/`}
-          footer={{ muni: "All municipalities", jobs, permitted, finals: finals, failures: coverage.reduce((a, r) => a + r.failures, 0) }}
+          footer={{ muni: "All municipalities", jobs, permitted, finals, failures: coverage.reduce((a, r) => a + r.failures, 0) }}
         />
       </Card>
     </div>

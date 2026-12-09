@@ -56,7 +56,7 @@ export function MunicipalityDetail({ id }: { id: string }) {
       header: "Job address",
       mobile: "title",
       cell: (r) => (
-        <Link href={`/jobs/${r.jobId}/`} className="relative z-10 text-wine hover:underline">
+        <Link href={`/jobs/${r.jobId}/`} className="text-wine hover:underline">
           {r.jobAddress} <span className="text-ink-soft">({r.jobNumber})</span>
         </Link>
       ),

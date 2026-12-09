@@ -10,10 +10,19 @@ import { formatMoney, formatMoneyCompact, formatNumber } from "@/lib/format";
 import { jobsHref } from "@/lib/selectors";
 import { monthLabel } from "./helpers";
 
-const LINK = "relative z-10 text-wine hover:underline";
+const LINK = "text-wine hover:underline";
 
 const columns: Column<MonthProduction>[] = [
-  { key: "month", header: "Month", primary: true, cell: (m) => monthLabel(m.month, true) },
+  {
+    key: "month",
+    header: "Month",
+    primary: true,
+    cell: (m) => (
+      <Link href={jobsHref({ month: m.month })} className={LINK}>
+        {monthLabel(m.month, true)}
+      </Link>
+    ),
+  },
   {
     key: "replace",
     header: "Replacements",
@@ -104,7 +113,6 @@ export function ProductionReport() {
           columns={columns}
           rows={[...months].reverse()}
           rowKey={(m) => m.month}
-          rowHref={(m) => jobsHref({ month: m.month })}
           footer={{
             month: "Total",
             replace: months.reduce((a, m) => a + m.replace, 0),
