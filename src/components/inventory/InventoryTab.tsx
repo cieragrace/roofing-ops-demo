@@ -10,7 +10,7 @@ import { getInventory, getInventorySummary } from "@/lib/db/queries";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { INPUT } from "@/components/orders/fields";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { CountPanel } from "./CountPanel";
 import { LogMovePanel } from "./LogMovePanel";
 import { RecentMoves } from "./RecentMoves";
@@ -82,6 +82,7 @@ export function InventoryTab() {
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Button onClick={() => setPanel(panel === "move" ? null : "move")} aria-expanded={panel === "move"}>Log a move</Button>
         <Button variant="secondary" onClick={() => { setCountItem(null); setPanel(panel === "count" ? null : "count"); }} aria-expanded={panel === "count"}>Count adjustment</Button>
+        <ButtonLink href="/inventory/reorder/" variant="secondary">Reorder sheet</ButtonLink>
       </div>
       {panel === "move" && <LogMovePanel initialJobId={params.get("job")} onClose={() => setPanel(null)} />}
       {panel === "count" && <CountPanel key={countItem ?? "none"} initialItemId={countItem} onClose={() => setPanel(null)} />}
