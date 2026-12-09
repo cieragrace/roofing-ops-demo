@@ -41,8 +41,9 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
                 </tr>
               ))}
               <tr>
-                <td colSpan={2} className="py-2 pr-2 text-right text-ink-soft">{g} subtotal</td>
-                <td className="hidden sm:table-cell" />
+                {/* The label spans to the amount column: two columns on phones, three once Unit price shows. */}
+                <td colSpan={2} className="py-2 pr-2 text-right text-ink-soft sm:hidden">{g} subtotal</td>
+                <td colSpan={3} className="hidden py-2 pr-2 text-right text-ink-soft sm:table-cell">{g} subtotal</td>
                 <td className="tabular py-2 pl-2 text-right font-medium">{formatMoney(subtotals[g])}</td>
               </tr>
             </tbody>
