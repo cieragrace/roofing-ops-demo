@@ -68,10 +68,10 @@ export function ProductionReport() {
         action={
           <span className="flex items-center gap-4 text-sm text-ink-soft">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-rose" /> Replace
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-chart-replace" /> Replace
             </span>
             <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-gold" /> Repair
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-chart-repair" /> Repair
             </span>
           </span>
         }
@@ -91,8 +91,8 @@ export function ProductionReport() {
                     className="flex w-full max-w-14 flex-col justify-end overflow-hidden rounded-t-sm opacity-95 group-hover:opacity-100"
                     style={{ height: `${(total / max) * 84}%` }}
                   >
-                    <span className="bg-gold" style={{ flexGrow: m.repair }} />
-                    <span className="bg-rose" style={{ flexGrow: m.replace }} />
+                    <span className="bg-chart-repair" style={{ flexGrow: m.repair }} />
+                    <span className="bg-chart-replace" style={{ flexGrow: m.replace }} />
                   </span>
                 </Link>
               </li>
