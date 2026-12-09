@@ -59,6 +59,78 @@ export interface Job {
   contractCents: Cents;
 }
 
+/** Roof measurements for a replacement job (the take-off a Smart Order starts from). */
+export interface JobMeasurements {
+  jobId: string;
+  /** Rise per 12 inches of run, e.g. 6 for 6/12. */
+  pitch: number;
+  ridgeLf: number;
+  hipLf: number;
+  rakesLf: number;
+  eavesLf: number;
+  valleysLf: number;
+  stepFlashingLf: number;
+  pipeBoots: number;
+  vents: number;
+}
+
+export type MaterialOrderStatus = "draft" | "ordered" | "delivered";
+export const MATERIAL_ORDER_STATUS_LABELS: Record<MaterialOrderStatus, string> = {
+  draft: "Draft",
+  ordered: "Ordered",
+  delivered: "Delivered",
+};
+
+export interface MaterialOrderLine {
+  /** Price-list item id. */
+  itemId: string;
+  description: string;
+  category: PriceCategory;
+  /** How the quantity was worked out, e.g. "220 LF / 10 ft pieces". */
+  basis: string;
+  qty: number;
+  unit: string;
+  unitCents: Cents;
+  /** True when the quantity was typed over the calculated one. */
+  edited: boolean;
+}
+
+/** A supplier material order built by the Smart Order form. */
+export interface MaterialOrder {
+  /** URL id, e.g. "7001" */
+  id: string;
+  /** Display number, e.g. "MO-7001" */
+  number: string;
+  /** Null for an order that is not tied to a job. */
+  jobId: string | null;
+  customer: string;
+  /** Ship-to address, one line. */
+  address: string;
+  status: MaterialOrderStatus;
+  createdOn: ISODate;
+  /** True = supplier delivers to the job; false = will call at the yard. */
+  delivery: boolean;
+  /** Requested delivery (or pickup) date. */
+  deliveryDate: ISODate;
+  instructions: string;
+  crewNotes: string;
+  /** Notes for the supplier's yard. */
+  notes: string;
+  squares: number;
+  pitch: number;
+  wastePct: number;
+  ridgeLf: number;
+  hipLf: number;
+  rakesLf: number;
+  eavesLf: number;
+  valleysLf: number;
+  stepFlashingLf: number;
+  /** Sales tax in basis points (750 = 7.5%). */
+  taxBp: number;
+  deliveryFeeCents: Cents;
+  lines: MaterialOrderLine[];
+}
+
 export interface Contractor {
   id: string;
   name: string;
