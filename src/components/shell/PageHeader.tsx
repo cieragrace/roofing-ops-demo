@@ -20,7 +20,7 @@ export function PageHeader({ title, subtitle, back = true, backHref = "/", backL
   return (
     <div className="mb-6 sm:mb-8">
       {back && (
-        <Link href={backHref} className="no-print inline-flex min-h-8 items-center gap-1.5 rounded text-sm font-medium text-wine hover:text-wine-dark hover:underline">
+        <Link href={backHref} className="no-print inline-flex min-h-10 items-center gap-1.5 rounded text-sm font-medium text-wine hover:text-wine-dark hover:underline">
           <span aria-hidden="true">←</span> {backLabel}
         </Link>
       )}

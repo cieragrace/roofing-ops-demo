@@ -71,7 +71,7 @@ export function ContractorDetail({ id }: { id: string }) {
               replace
               scroll={false}
               aria-current={filter === t.key ? "true" : undefined}
-              className={cn("inline-flex min-h-8 items-center border-b-2 py-1", filter === t.key ? "border-gold font-semibold text-wine" : "border-transparent text-ink-soft hover:text-wine")}
+              className={cn("inline-flex min-h-10 items-center border-b-2 py-1", filter === t.key ? "border-gold font-semibold text-wine" : "border-transparent text-ink-soft hover:text-wine")}
             >
               {t.label} ({t.n})
             </Link>

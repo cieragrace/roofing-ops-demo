@@ -32,7 +32,12 @@ export interface Column<T> {
   mobileLabel?: boolean | string;
   /** Extra classes for the column's table cells, header included (for example "hidden lg:table-cell"). */
   className?: string;
+  /** Label for this column's total in the phone footer. Default: the header; `false` hides it (the value still reads in order). */
+  footerLabel?: string | false;
 }
+
+/** Links inside cells get a 40px hit area without changing how they look. The stretched row link (data-row) is left alone. */
+const CELL_LINKS = "[&_a:not([data-row])]:-my-3 [&_a:not([data-row])]:inline-block [&_a:not([data-row])]:py-3";
 
 interface DataTableProps<T> {
   columns: Column<T>[];
@@ -106,11 +111,12 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
                         "px-3 py-3 align-middle first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6",
                         c.align === "right" && "tabular whitespace-nowrap text-right",
                         c === primary && "whitespace-nowrap font-medium text-ink",
+                        CELL_LINKS,
                         c.className,
                       )}
                     >
                       {c === primary && href ? (
-                        <Link href={href} className="text-wine after:absolute after:inset-0 hover:underline">
+                        <Link href={href} data-row className="text-wine after:absolute after:inset-0 hover:underline">
                           {c.cell(row)}
                         </Link>
                       ) : (
@@ -141,11 +147,11 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
         {rows.map((row) => {
           const href = rowHref?.(row);
           return (
-            <li key={rowKey(row)} className="relative px-4 py-2.5">
+            <li key={rowKey(row)} className={cn("relative px-4 py-2.5", CELL_LINKS)}>
               <div className="flex items-baseline justify-between gap-3">
                 <p className="min-w-0 text-[0.95rem] font-medium leading-snug text-ink">
                   {href ? (
-                    <Link href={href} className="text-wine after:absolute after:inset-0">
+                    <Link href={href} data-row className="text-wine after:absolute after:inset-0">
                       {primary.cell(row)}
                     </Link>
                   ) : (
@@ -195,8 +201,8 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
                 .filter((c) => footer[c.key] != null)
                 .map((c) => (
                   <div key={c.key} className="contents">
-                    <dt className={c === primary ? "sr-only" : "text-ink-soft"}>{c.header}</dt>
-                    <dd className={cn("tabular font-semibold text-ink", c === primary ? "col-span-2 mb-0.5" : "text-right")}>{footer[c.key]}</dd>
+                    <dt className={c === primary || c.footerLabel === false ? "sr-only" : "text-ink-soft"}>{c.footerLabel || c.header}</dt>
+                    <dd className={cn("tabular font-semibold text-ink", c === primary ? "col-span-2 mb-0.5" : c.footerLabel === false ? "col-span-2" : "text-right")}>{footer[c.key]}</dd>
                   </div>
                 ))}
             </dl>

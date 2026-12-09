@@ -150,7 +150,7 @@ export function JobsExplorer() {
         {filter.built && <span data-testid="filter-built">Built: {periodLabel(filter.built)}</span>}
         {filter.shingle && <span>{shingleName}</span>}
         {filtered && (
-          <Link href="/jobs/" replace scroll={false} className="font-medium text-wine hover:underline">
+          <Link href="/jobs/" replace scroll={false} className="-my-2 inline-flex min-h-10 items-center px-1 font-medium text-wine hover:underline">
             Clear filters
           </Link>
         )}

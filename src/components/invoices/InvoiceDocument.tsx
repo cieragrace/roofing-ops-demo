@@ -40,11 +40,12 @@ export function InvoiceDocument({ id }: { id: string }) {
   return (
     <div>
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium">
-          <Link href="/ap/" className="inline-flex min-h-8 items-center gap-1.5 text-wine hover:underline">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-sm font-medium">
+          <Link href="/ap/" className="inline-flex min-h-10 items-center gap-1.5 text-wine hover:underline">
             <span aria-hidden="true">←</span> AP / Payroll
           </Link>
-          <Link href={backHref} className="inline-flex min-h-8 items-center text-wine hover:underline">
+          <span aria-hidden="true" className="text-ink-soft">/</span>
+          <Link href={backHref} className="inline-flex min-h-10 items-center text-wine hover:underline">
             {invoice.contractorName}
           </Link>
         </div>

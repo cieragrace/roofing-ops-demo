@@ -89,7 +89,45 @@ export function GmTracker() {
       </Card>
 
       <Card title="Project managers by stage" padding="none" className="mb-6">
-        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Project manager by stage matrix, scrolls sideways on small screens">
+        {/* Phones: one block per manager with only the stages that hold jobs. The full matrix returns from 640px. */}
+        <ul className="divide-y divide-blush-deep/70 sm:hidden" aria-label="Jobs per project manager and stage">
+          {pms.map((p) => {
+            const cells = stages.map((s) => ({ s, c: cell(p.id, s.stage) })).filter((x) => x.c?.count);
+            const rowTotal = cells.reduce((a, x) => a + (x.c?.count ?? 0), 0);
+            return (
+              <li key={p.id} className="px-4 py-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <button type="button" onClick={() => pick(pm === p.id && !stage ? null : p.id, null)} className={cn(PICK, "min-h-10 text-left text-[0.95rem] font-medium text-wine hover:underline", pm === p.id && "font-semibold")}>
+                    {p.name}
+                  </button>
+                  <span className="tabular text-sm text-ink-soft">{rowTotal} {rowTotal === 1 ? "job" : "jobs"}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {cells.map(({ s, c }) => {
+                    const active = pm === p.id && stage === s.stage;
+                    return (
+                      <button
+                        key={s.stage}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`${p.name}, ${s.label}: ${c?.count} jobs`}
+                        onClick={() => pick(p.id, s.stage)}
+                        className={cn(PICK, "tabular min-h-12 rounded border px-2 py-1 text-left hover:border-rose", active ? "border-wine bg-blush" : "border-blush-deep")}
+                      >
+                        <span className="block truncate text-[0.65rem] uppercase tracking-[0.06em] text-ink-soft">{s.label}</span>
+                        <span className={cn("block text-base leading-tight text-ink", active && "font-semibold text-wine")}>
+                          {c?.count}
+                          {c?.avgDays != null && <span className="ml-1.5 text-[0.7rem] text-ink-soft">{Math.round(c.avgDays)}d</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="relative hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label="Project manager by stage matrix, scrolls sideways on small screens">
           <table className="w-full min-w-[40rem] border-collapse text-sm">
             <caption className="sr-only">Jobs per project manager and stage</caption>
             <thead>
@@ -107,7 +145,7 @@ export function GmTracker() {
                 return (
                   <tr key={p.id} className="border-b border-blush-deep/70 last:border-b-0">
                     <th scope="row" className="sticky left-0 z-10 bg-cream px-4 py-1.5 text-left font-medium sm:px-6">
-                      <button type="button" onClick={() => pick(pm === p.id && !stage ? null : p.id, null)} className={cn(PICK, "min-h-9 whitespace-nowrap text-left text-wine hover:underline", pm === p.id && "font-semibold")}>
+                      <button type="button" onClick={() => pick(pm === p.id && !stage ? null : p.id, null)} className={cn(PICK, "min-h-10 whitespace-nowrap text-left text-wine hover:underline", pm === p.id && "font-semibold")}>
                         {p.name}
                       </button>
                     </th>
@@ -152,11 +190,11 @@ export function GmTracker() {
           title={heading}
           padding="none"
           action={
-            <span className="flex gap-4 text-sm font-medium">
+            <span className="flex gap-2 text-sm font-medium">
               {(pm || stage) && (
-                <button type="button" onClick={() => { setPm(null); setStage(null); setShowAll(false); }} className="text-wine hover:underline">Clear</button>
+                <button type="button" onClick={() => { setPm(null); setStage(null); setShowAll(false); }} className="inline-flex min-h-10 items-center px-2 text-wine hover:underline">Clear</button>
               )}
-              <Link href={jobsHref({ pm, stage })} className="text-wine hover:underline">Open in Jobs</Link>
+              <Link href={jobsHref({ pm, stage })} className="inline-flex min-h-10 items-center px-2 text-wine hover:underline">Open in Jobs</Link>
             </span>
           }
         >
@@ -164,7 +202,7 @@ export function GmTracker() {
           <DataTable caption="Jobs for the selected stage and project manager" columns={columns} rows={showAll ? jobs : jobs.slice(0, LIMIT)} rowKey={(j) => j.id} rowHref={(j) => `/jobs/${j.id}/`} empty="No jobs in this selection." className="pb-1" />
           {jobs.length > LIMIT && !showAll && (
             <div className="border-t border-blush-deep/70 px-4 py-3 text-center sm:px-6">
-              <button type="button" onClick={() => setShowAll(true)} className="min-h-9 text-sm font-medium text-wine hover:underline">
+              <button type="button" onClick={() => setShowAll(true)} className="min-h-11 px-3 text-sm font-medium text-wine hover:underline">
                 Show all {jobs.length} jobs
               </button>
             </div>

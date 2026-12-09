@@ -88,7 +88,7 @@ export function PmPerformanceReport() {
                 <Link href={jobsHref({ pm: p.pmId })} className="group grid grid-cols-[5.5rem_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[8rem_1fr_auto]">
                   <span className="truncate font-medium text-ink group-hover:text-wine">{p.firstName}</span>
                   <span className="h-2.5 rounded-sm bg-blush-deep/60">
-                    <span className="block h-full rounded-sm bg-rose" style={{ width: `${(p.contractCents / maxContract) * 100}%` }} />
+                    <span className="block h-full rounded-sm bg-chart-replace" style={{ width: `${(p.contractCents / maxContract) * 100}%` }} />
                   </span>
                   <span className="tabular w-16 text-right text-ink-soft">{formatMoneyCompact(p.contractCents)}</span>
                 </Link>
