@@ -144,7 +144,7 @@ npm run lint
 ## Project structure
 
 ```
-db/schema.sql            SQLite schema: tables, constraints, indexes, one view
+db/schema.sql            SQLite schema: tables, constraints, indexes, triggers, two views
 scripts/
   build-db.ts            schema + seed -> public/demo.db
   check-db.ts            query-layer smoke test
