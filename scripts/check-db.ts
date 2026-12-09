@@ -44,6 +44,12 @@ async function main() {
   assert.equal(q.getInspectionLog(db).length, municipalities.reduce((a, m) => a + m.inspectionLog.length, 0));
   assert.equal(q.getUsers(db).length, users.length);
 
+  // AP aging buckets add up to everything unpaid; payroll rows never exceed it.
+  const aging = q.getApAging(db);
+  assert.equal(aging.reduce((n, c) => n + c.cents, 0), q.getInvoiceTotals(db).dueCents);
+  const payroll = q.getPayrollDue(db, "2026-11-16", "2026-11-22");
+  assert.ok(payroll.reduce((n, r) => n + r.weekCents + r.carriedCents, 0) <= q.getInvoiceTotals(db).dueCents);
+
   // Mark Paid moves exactly one invoice from due to paid, once.
   const before = q.getInvoiceTotals(db);
   const due = q.getInvoices(db, { status: "due" })[0];
