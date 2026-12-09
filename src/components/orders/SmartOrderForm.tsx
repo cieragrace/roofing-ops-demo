@@ -32,7 +32,7 @@ import {
 import { useDemoStore } from "@/store/demo-store";
 import { ChoiceField, INPUT, NumberField, TextAreaField, TextInputField } from "./fields";
 import { MaterialOrderPaper, type PaperOrder } from "./MaterialOrderPaper";
-import { OrderLinesTable } from "./OrderLinesTable";
+import { OrderLinesTable, OrderTotalsList } from "./OrderLinesTable";
 
 interface FormState {
   jobId: string;
@@ -313,7 +313,7 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
             <div className="mt-4 space-y-2.5">
               <Readout label="Drip edge run">{formatNumber(perimeter, perimeter % 1 ? 1 : 0)} LF, eaves + rakes</Readout>
               <Readout label="Shingle waste">
-                {order.wastePct}% at {input.pitch}/12, {formatNumber(order.orderSquares, order.orderSquares % 1 ? 2 : 0)} sq to order
+                {order.wastePct}% at {input.pitch}/12, {Math.round(order.orderSquares * 100) / 100} sq to order
               </Readout>
             </div>
           </Card>
@@ -365,12 +365,20 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
         </div>
 
         <div className="min-w-0 lg:col-span-3">
-          <Card title="Material order" className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          {/* On desktop the card fits the window: the lines scroll, the totals and buttons stay in view. */}
+          <Card title="Material order" className="lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col">
             <p className="-mt-2 mb-2 text-sm text-ink-soft">
               {job ? `${job.number} · ${job.customer}` : "Stock order"} · {formatNumber(input.squares, input.squares % 1 ? 1 : 0)} sq at {input.pitch}/12 · {SUPPLIER.name}
             </p>
-            <OrderLinesTable order={order} delivery={input.delivery} onQty={setQty} />
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-blush-deep pt-4">
+            <div className="lg:min-h-40 lg:flex-1 lg:overflow-y-auto lg:pr-2">
+              <OrderLinesTable order={order} onQty={setQty} />
+            </div>
+            {lines.length > 0 && (
+              <div className="mt-4 lg:pr-2">
+                <OrderTotalsList order={order} delivery={input.delivery} />
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-blush-deep pt-4">
               <p role="status" className={cn("mr-auto text-sm", error ? "text-wine" : "text-ink-soft")}>
                 {error ?? blocker ?? "Saving keeps the order for this session."}
               </p>

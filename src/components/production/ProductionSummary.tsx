@@ -26,6 +26,7 @@ import { isPeriodKey, PERIOD_MONTHS, periodLabel, periodMonths, periodRange, QUA
 import { jobsHref, productionHref } from "@/lib/selectors";
 
 const LINK = "text-wine hover:underline";
+const TILE = "break-inside-avoid print:bg-white print:shadow-none";
 const avgTicket = (cents: number, built: number) => (built ? formatMoney(Math.round(cents / built), { cents: false }) : "—");
 
 function pmColumns(period: string): Column<PmProductionRow>[] {
@@ -44,7 +45,7 @@ function breakdownColumns(first: string, href: (r: ProductionBreakdownRow) => st
   return [
     { key: "label", header: first, primary: true, cell: (r) => <Link href={href(r)} className={LINK}>{r.label}</Link> },
     { key: "count", header: "Roofs built", align: "right", mobile: "meta", mobileLabel: "Built", cell: (r) => r.count },
-    { key: "squares", header: "Squares", align: "right", mobile: "trailing", mobileLabel: "sq", cell: (r) => formatNumber(r.squares) },
+    { key: "squares", header: "Squares", align: "right", mobile: "trailing", mobileLabel: true, cell: (r) => formatNumber(r.squares) },
   ];
 }
 
@@ -137,17 +138,17 @@ export function ProductionSummary() {
 
       <div className="space-y-4 sm:space-y-6">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 print:grid-cols-3">
-          <StatTile label="Jobs sold" value={formatNumber(sold)} hint={`Sold in ${label.toLowerCase() === "year to date" ? "the year to date" : label}`} href={jobsHref({ sold: period })} />
-          <StatTile label="Jobs built" value={formatNumber(built)} hint={`${replaces} replacements, ${repairs} repairs`} href={jobsHref({ built: period })} />
-          <StatTile label="Squares built" value={formatNumber(squares)} hint="Replaced and repaired" href={jobsHref({ built: period })} />
-          <StatTile label="Revenue built" value={formatMoneyCompact(revenue)} hint="Contract value of roofs built" href={jobsHref({ built: period })} />
-          <StatTile label="Average ticket" value={avgTicket(revenue, built)} hint="Revenue built per roof" href={jobsHref({ built: period })} />
-          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "—"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} />
+          <StatTile label="Jobs sold" value={formatNumber(sold)} hint={`Sold in ${label.toLowerCase() === "year to date" ? "the year to date" : label}`} href={jobsHref({ sold: period })} className={TILE} />
+          <StatTile label="Jobs built" value={formatNumber(built)} hint={`${replaces} replacements, ${repairs} repairs`} href={jobsHref({ built: period })} className={TILE} />
+          <StatTile label="Squares built" value={formatNumber(squares)} hint="Replaced and repaired" href={jobsHref({ built: period })} className={TILE} />
+          <StatTile label="Revenue built" value={formatMoneyCompact(revenue)} hint="Contract value of roofs built" href={jobsHref({ built: period })} className={TILE} />
+          <StatTile label="Average ticket" value={avgTicket(revenue, built)} hint="Revenue built per roof" href={jobsHref({ built: period })} className={TILE} />
+          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "—"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} className={TILE} />
         </div>
 
         <Card
           title="Sold vs built by month"
-          className="break-inside-avoid"
+          className="break-inside-avoid print:bg-white print:shadow-none"
           action={
             <span className="flex items-center gap-4 text-sm text-chart-ink">
               <span className="flex items-center gap-1.5">
@@ -189,10 +190,12 @@ export function ProductionSummary() {
               </li>
             ))}
           </ul>
-          <p className="no-print mt-3 text-xs text-ink-soft">Select a month to see it on its own. Months outside {label} are dimmed.</p>
+          <p className="no-print mt-3 text-xs text-ink-soft">
+            Select a month to see it on its own.{period !== "ytd" && ` Months outside ${label} are dimmed.`}
+          </p>
         </Card>
 
-        <Card padding="none" title={`By project manager, ${label}`} className="print-plain">
+        <Card padding="none" title={`By project manager, ${label}`} className="print-plain print:bg-white">
           <DataTable
             caption={`Production by project manager, ${label}`}
             columns={pmColumns(period)}
@@ -211,7 +214,7 @@ export function ProductionSummary() {
         </Card>
 
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 print:grid-cols-2">
-          <Card padding="none" title="Built by shingle line" className="print-plain break-inside-avoid">
+          <Card padding="none" title="Built by shingle line" className="print-plain break-inside-avoid print:bg-white">
             <DataTable
               caption={`Roofs built by shingle line, ${label}`}
               columns={breakdownColumns("Shingle line", (r) => jobsHref({ built: period, shingle: r.id }))}
@@ -221,7 +224,7 @@ export function ProductionSummary() {
               className="pb-1"
             />
           </Card>
-          <Card padding="none" title="Built by municipality" className="print-plain break-inside-avoid">
+          <Card padding="none" title="Built by municipality" className="print-plain break-inside-avoid print:bg-white">
             <DataTable
               caption={`Roofs built by municipality, ${label}`}
               columns={breakdownColumns("Municipality", (r) => jobsHref({ built: period, muni: r.id }))}

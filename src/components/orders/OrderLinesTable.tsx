@@ -7,7 +7,6 @@ import { NumberInput } from "./fields";
 
 interface Props {
   order: SmartOrder;
-  delivery: boolean;
   /** Set a typed quantity, or pass null to go back to the calculated one. */
   onQty: (key: SmartOrderLineKey, qty: number | null) => void;
 }
@@ -15,8 +14,7 @@ interface Props {
 const HEAD = "py-2 text-[0.65rem] font-medium uppercase tracking-[0.14em] text-ink-soft";
 
 /** The live order: one row per material with its rule, an editable quantity and the amount. */
-export function OrderLinesTable({ order, delivery, onQty }: Props) {
-  const t = order.totals;
+export function OrderLinesTable({ order, onQty }: Props) {
   if (!order.lines.length) {
     return <p className="rounded-lg border border-dashed border-blush-deep px-4 py-8 text-center text-sm text-ink-soft">Enter the roof size and measurements to build the order.</p>;
   }
@@ -37,7 +35,7 @@ export function OrderLinesTable({ order, delivery, onQty }: Props) {
             <tr key={l.key} data-line={l.key} className="border-b border-blush-deep/70 align-top">
               <td className="py-2.5 pr-2">
                 <span className="font-medium text-ink">{l.description}</span>
-                {l.flag && <span className="ml-2 whitespace-nowrap text-xs font-medium text-gold-deep">{l.flag}</span>}
+                {l.flag && <span className="block text-xs font-medium text-gold-deep sm:ml-2 sm:inline">{l.flag}</span>}
                 <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{l.basis}</span>
               </td>
               <td className="px-2 py-2 text-right">
@@ -53,9 +51,14 @@ export function OrderLinesTable({ order, delivery, onQty }: Props) {
                 </span>
                 <span className="block text-xs text-ink-soft sm:hidden">{l.unit}</span>
                 {l.edited && (
-                  <span className="mt-0.5 block whitespace-nowrap text-xs text-gold-deep">
-                    edited ·{" "}
-                    <button type="button" className="font-medium text-wine underline-offset-2 hover:underline" onClick={() => onQty(l.key, null)} aria-label={`Reset ${l.description} to ${l.autoQty}`}>
+                  <span className="mt-0.5 block text-xs leading-snug text-gold-deep">
+                    edited{" "}
+                    <button
+                      type="button"
+                      className="whitespace-nowrap font-medium text-wine underline underline-offset-2"
+                      onClick={() => onQty(l.key, null)}
+                      aria-label={`Reset ${l.description} to ${l.autoQty}`}
+                    >
                       reset to {l.autoQty}
                     </button>
                   </span>
@@ -67,16 +70,23 @@ export function OrderLinesTable({ order, delivery, onQty }: Props) {
           ))}
         </tbody>
       </table>
-      <dl className="mt-4 ml-auto w-full max-w-sm text-sm">
-        <Row label="Materials subtotal" value={t.materialsCents} />
-        <Row label={`Sales tax (${formatPercent(order.taxBp / 10000, order.taxBp % 100 ? 1 : 0)})`} value={t.taxCents} />
-        <Row label={delivery ? "Delivery fee" : "Delivery (will call)"} value={t.deliveryCents} />
-        <div className="mt-1 flex items-baseline justify-between border-t-2 border-wine pt-2">
-          <dt className="font-medium">Order total</dt>
-          <dd className="tabular font-serif text-3xl font-semibold text-wine" data-testid="order-total">{formatMoney(t.totalCents)}</dd>
-        </div>
-      </dl>
     </div>
+  );
+}
+
+/** Materials, tax, delivery and the order total. */
+export function OrderTotalsList({ order, delivery }: { order: SmartOrder; delivery: boolean }) {
+  const t = order.totals;
+  return (
+    <dl className="ml-auto w-full max-w-sm text-sm">
+      <Row label="Materials subtotal" value={t.materialsCents} />
+      <Row label={`Sales tax (${formatPercent(order.taxBp / 10000, order.taxBp % 100 ? 1 : 0)})`} value={t.taxCents} />
+      <Row label={delivery ? "Delivery fee" : "Delivery (will call)"} value={t.deliveryCents} />
+      <div className="mt-1 flex items-baseline justify-between border-t-2 border-wine pt-2">
+        <dt className="font-medium">Order total</dt>
+        <dd className="tabular font-serif text-3xl font-semibold text-wine" data-testid="order-total">{formatMoney(t.totalCents)}</dd>
+      </div>
+    </dl>
   );
 }
 

@@ -40,7 +40,7 @@ export function MaterialOrderPaper({ order }: { order: PaperOrder }) {
     ["Roof size", `${formatNumber(order.squares, order.squares % 1 ? 1 : 0)} sq`],
     ["Pitch", `${order.pitch}/12`],
     ["Waste", `${formatNumber(order.wastePct, order.wastePct % 1 ? 1 : 0)}%`],
-    ["Squares ordered", `${formatNumber(orderSquares, orderSquares % 1 ? 2 : 0)} sq`],
+    ["Squares ordered", `${Math.round(orderSquares * 100) / 100} sq`],
     ["Ridges and hips", lf(order.ridgeLf + order.hipLf)],
     ["Valleys", lf(order.valleysLf)],
     ["Rakes", lf(order.rakesLf)],
