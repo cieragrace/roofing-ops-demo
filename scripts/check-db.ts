@@ -1,0 +1,75 @@
+// Smoke test for the query layer: opens public/demo.db with sql.js in Node and
+// runs every read and write in src/lib/db/queries.ts.
+//
+//   npm run db:check
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import initSqlJs from "sql.js";
+import { invoices, jobs, municipalities, pms, priceList, users } from "../src/data";
+import * as q from "../src/lib/db/queries";
+
+async function main() {
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(readFileSync(path.join(process.cwd(), "public", "demo.db")));
+  db.run("PRAGMA foreign_keys = ON");
+
+  // Reads match the seed data.
+  assert.equal(q.getPms(db).length, pms.length);
+  assert.equal(q.getJobs(db).length, jobs.length);
+  assert.equal(q.getJobs(db, { type: "repair" }).length, jobs.filter((j) => j.type === "repair").length);
+  const sample = jobs[jobs.length - 1];
+  assert.deepEqual(q.getJob(db, sample.id)?.stageDates, sample.stageDates);
+  assert.equal(q.getJob(db, "does-not-exist"), undefined);
+
+  const stats = q.getCompanyStats(db);
+  assert.equal(stats.roofs, jobs.length);
+  assert.equal(stats.replace + stats.repair, jobs.length);
+  assert.equal(q.getPmProductionSummary(db).reduce((a, r) => a + r.total, 0), jobs.length);
+
+  const stages = q.getStageSummary(db);
+  assert.equal(stages.reduce((a, s) => a + s.count, 0), jobs.length);
+  assert.equal(stages.at(-1)?.avgDays, null);
+  const built = q.getProductionByMonth(db);
+  assert.equal(built.reduce((a, m) => a + m.replace + m.repair, 0), jobs.filter((j) => j.stageDates.built).length);
+  assert.equal(q.getJobs(db, { month: built[0].month }).length, built[0].replace + built[0].repair);
+
+  assert.equal(q.getInvoices(db).length, invoices.length);
+  assert.equal(q.getContractorSummaries(db).reduce((a, c) => a + c.count, 0), invoices.length);
+  assert.equal(q.getPriceList(db).length, priceList.length);
+  assert.equal(q.getInventory(db).length, priceList.length);
+  assert.equal(q.getMunicipalities(db).length, municipalities.length);
+  assert.equal(q.getMunicipality(db, "golden")?.permit.steps.length, 5);
+  assert.equal(q.getInspectionLog(db).length, municipalities.reduce((a, m) => a + m.inspectionLog.length, 0));
+  assert.equal(q.getUsers(db).length, users.length);
+
+  // Mark Paid moves exactly one invoice from due to paid, once.
+  const before = q.getInvoiceTotals(db);
+  const due = q.getInvoices(db, { status: "due" })[0];
+  q.markInvoicePaid(db, due.id);
+  q.markInvoicePaid(db, due.id);
+  const after = q.getInvoiceTotals(db);
+  assert.equal(after.dueCount, before.dueCount - 1);
+  assert.equal(before.dueCents - after.dueCents, due.totalCents);
+  assert.equal(after.paidCents - before.paidCents, due.totalCents);
+  assert.equal(q.getInvoice(db, due.id)?.status, "paid");
+
+  // Toggling a permission twice is a round trip.
+  const start = q.getRolePermissions(db).crew;
+  q.togglePermission(db, "crew", "ap.view");
+  assert.ok(q.getRolePermissions(db).crew.includes("ap.view"));
+  q.togglePermission(db, "crew", "ap.view");
+  assert.deepEqual(q.getRolePermissions(db).crew, start);
+
+  // Constraints hold: a paid invoice must have a paid date.
+  assert.throws(() => db.run("UPDATE invoices SET paid_at = NULL WHERE id = $id", { $id: due.id }));
+
+  console.log(`db:check passed (${after.count} invoices, ${after.dueCount} due, ${stats.roofs} jobs)`);
+  db.close();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
