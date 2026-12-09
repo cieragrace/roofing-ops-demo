@@ -4,11 +4,24 @@ A clickable operations portal for a roofing company: bids, accounts payable, con
 
 **Live demo:** [cgc-roofing-ops-demo.vercel.app](https://cgc-roofing-ops-demo.vercel.app)
 
+> **This is a demo, not the product.** It is a partial, clean-room rebuild of a full production operations platform I built for a roofing company. It shows a portion of that app's screens and workflows on fictional data, so the real company's information stays private.
+
 ![Company dashboard and section tiles](docs/screens/home-1440.png)
 
-## Demo data
+## About this demo
 
-This is a clean-room demo of a production operations portal I built for a roofing company. The real app pulls from a confidential API. Nothing from it is reused here: every person, company, address, license number and dollar amount in this repository is fictional, and there are no logins.
+**Based on a full production app.** I built and run an operations platform that a roofing company uses every day across every department: estimating, purchasing and material ordering, production, accounting (accounts payable and contractor payroll), contractor compliance, permits and licensing, reporting, and user administration. I also manage those departments.
+
+**This repository is only a portion of that build.** It recreates a selection of the real app's screens and flows so they can be shown publicly. The full app also includes things this demo leaves out, such as:
+
+- sign-in with role-based access for office staff, sales and outside contractors
+- a contractor portal for submitting invoices and accepting work
+- sync with the company's job-management system through its API
+- supplier invoice intake and material cost tracking against actual invoices
+- email notifications
+- a hosted production database with migrations
+
+**Clean room, fictional data.** No code, data, names, prices, addresses or integrations were copied from the production app. Every person, company, address, license number and dollar amount here is invented, and there are no logins or outside API calls. The data is a small SQLite database that runs in your browser: click anything, mark invoices paid, save orders, log stock moves. Nothing is saved, and a refresh resets the demo.
 
 ## The problem
 
@@ -50,9 +63,9 @@ More screenshots at 390, 768 and 1440 pixels are in [`docs/screens/`](docs/scree
 
 ## Key decisions
 
-- **A real database with no server.** The app ships a 152 KB SQLite file and opens it in memory with sql.js. Every screen runs real SQL (joins, window functions, views), yet the whole thing hosts for free as static files.
+- **A real database with no server.** The app ships a SQLite file of about 170 KB and opens it in memory with sql.js. Every screen runs real SQL (joins, window functions, views), yet the whole thing hosts for free as static files.
 - **Parameterized queries only.** All reads and writes live in one typed module, [`src/lib/db/queries.ts`](src/lib/db/queries.ts), and every value is a bound parameter. Components never build SQL and never read the seed arrays.
-- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 26 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
+- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 28 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
 - **Seed to database as a build step.** `scripts/build-db.ts` turns the TypeScript seed data into `public/demo.db` before every `dev` and `build`, then runs foreign-key and integrity checks. The seed uses a fixed-seed generator and a fixed "today", so every build produces the same data.
 - **Refresh resets, by design.** Mark Paid, the permission toggles, saved material orders and stock moves write to the in-memory copy only. There is no localStorage and no reset button to maintain.
 - **Money is integer cents.** Amounts are stored, summed and compared as integers and formatted only at the edge.
@@ -131,7 +144,7 @@ npm run lint
 ## Project structure
 
 ```
-db/schema.sql            SQLite schema: tables, constraints, indexes, one view
+db/schema.sql            SQLite schema: tables, constraints, indexes, triggers, two views
 scripts/
   build-db.ts            schema + seed -> public/demo.db
   check-db.ts            query-layer smoke test

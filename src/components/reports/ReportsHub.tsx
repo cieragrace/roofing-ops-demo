@@ -31,12 +31,13 @@ export function ReportsHub() {
   const busiest = months.reduce((best, m) => (m.replace + m.repair > best.replace + best.repair ? m : best), months[0]);
   const top = pms.reduce((best, p) => (p.contractCents > best.contractCents ? p : best), pms[0]);
   const due = contractors.reduce((a, c) => a + c.dueCents, 0);
+  const owed = contractors.filter((c) => c.dueCents > 0).length;
   const paid = contractors.reduce((a, c) => a + c.paidCents, 0);
 
   const stats: { value: string; hint: string }[] = [
     { value: `${built} roofs built`, hint: busiest ? `Busiest month: ${formatMonth(busiest.month)} (${busiest.replace + busiest.repair})` : "" },
     { value: `${pms.length} project managers`, hint: top ? `Highest contract value: ${top.firstName} (${formatMoneyCompact(top.contractCents)})` : "" },
-    { value: `${formatMoneyCompact(paid)} paid`, hint: `${formatMoneyCompact(due)} still due across ${contractors.length} contractors` },
+    { value: `${formatMoneyCompact(paid)} paid`, hint: `${formatMoneyCompact(due)} still due across ${owed} ${owed === 1 ? "contractor" : "contractors"}` },
     { value: `${audit.length} open ${audit.length === 1 ? "gap" : "gaps"}`, hint: `${formatNumber(new Set(audit.map((a) => a.jobId)).size)} jobs need a permit or inspection check` },
     { value: `${docIssues.length} ${docIssues.length === 1 ? "document" : "documents"} to chase`, hint: `${new Set(docIssues.map((d) => d.contractorId)).size} contractors affected` },
   ];
@@ -44,7 +45,7 @@ export function ReportsHub() {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
       {REPORTS.map((r, i) => (
-        <li key={r.href}>
+        <li key={r.href} className="sm:[&:last-child:nth-child(odd)]:col-span-2">
           <Link
             href={r.href}
             className="group flex h-full flex-col rounded-xl border border-blush-deep bg-cream p-5 shadow-card transition-colors hover:border-rose sm:p-6"
@@ -53,7 +54,7 @@ export function ReportsHub() {
             <p className="mt-1.5 text-sm text-ink-soft">{DESCRIPTIONS[i]}</p>
             <p className="tabular mt-5 font-serif text-3xl font-semibold leading-none text-wine">{stats[i].value}</p>
             <p className="mt-2 text-sm text-ink-soft">{stats[i].hint}</p>
-            <span aria-hidden="true" className="mt-4 self-end text-lg text-gold-deep transition-transform group-hover:translate-x-0.5">
+            <span aria-hidden="true" className="mt-auto self-end pt-4 text-lg text-gold-deep transition-transform group-hover:translate-x-0.5">
               →
             </span>
           </Link>

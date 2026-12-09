@@ -172,6 +172,11 @@ export function packsFor(amount: number, perPack: number): number {
   return perPack > 0 ? Math.max(0, Math.ceil(clean(amount) / perPack - 1e-9)) : 0;
 }
 
+/** A percent for a label: up to two decimals, trailing zeros trimmed (7.25 -> "7.25%", 7.5 -> "7.5%", 7 -> "7%"). */
+export function percentLabel(pct: number): string {
+  return `${clean(pct).toFixed(2).replace(/\.?0+$/, "")}%`;
+}
+
 /** Tax in basis points from a percent (7.5 -> 750). */
 export function taxBpFor(taxPct: number): number {
   return Math.round(clean(taxPct, SMART_ORDER_RULES.maxTaxPct) * 100);

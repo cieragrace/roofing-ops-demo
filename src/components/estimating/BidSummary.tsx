@@ -1,7 +1,8 @@
 import { cn } from "@/lib/cn";
-import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { lineTotalCents } from "@/lib/selectors";
-import type { Bid, BidGroup } from "./bid";
+import { percentLabel } from "@/lib/smart-order";
+import { unitLabel, type Bid, type BidGroup } from "./bid";
 
 const GROUPS: BidGroup[] = ["Materials", "Labor", "Other"];
 
@@ -27,7 +28,7 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
           const rows = bid.lines.filter((l) => l.group === g);
           if (!rows.length) return null;
           return (
-            <tbody key={g}>
+            <tbody key={g} className="break-inside-avoid">
               <tr>
                 <th colSpan={3} scope="colgroup" className="pb-1 pt-4 text-left font-serif text-lg font-semibold text-wine">{g}</th>
                 <td className="hidden sm:table-cell" />
@@ -35,7 +36,7 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
               {rows.map((l) => (
                 <tr key={l.id} className="border-b border-blush-deep/70 align-top">
                   <td className="py-2 pr-2">{l.description}</td>
-                  <td className="tabular px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="block text-ink-soft sm:inline">{l.unit}</span></td>
+                  <td className="tabular px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="block text-ink-soft sm:inline">{unitLabel(l.unit, l.qty)}</span></td>
                   <td className="tabular hidden px-2 py-2 text-right sm:table-cell">{formatMoney(l.unitCents)}</td>
                   <td className="tabular py-2 pl-2 text-right">{formatMoney(lineTotalCents(l))}</td>
                 </tr>
@@ -50,10 +51,10 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
           );
         })}
       </table>
-      <dl className={cn("mt-4 ml-auto w-full text-sm", print ? "max-w-xs" : "max-w-sm")}>
+      <dl className={cn("mt-4 ml-auto w-full break-inside-avoid text-sm", print ? "max-w-xs" : "max-w-sm")}>
         <Row label="Subtotal" value={t.subtotalCents} />
-        <Row label={`Overhead and profit (${formatPercent(bid.overheadRate, 1)})`} value={t.overheadCents} />
-        <Row label={`Sales tax on materials (${formatPercent(bid.taxRate, 1)})`} value={t.taxCents} />
+        <Row label={`Overhead and profit (${percentLabel(bid.overheadRate * 100)})`} value={t.overheadCents} />
+        <Row label={`Sales tax on materials (${percentLabel(bid.taxRate * 100)})`} value={t.taxCents} />
         <div className="mt-1 flex items-baseline justify-between border-t-2 border-wine pt-2">
           <dt className="font-medium">Total</dt>
           <dd className="tabular font-serif text-3xl font-semibold text-wine" data-testid="bid-total">{formatMoney(t.totalCents)}</dd>

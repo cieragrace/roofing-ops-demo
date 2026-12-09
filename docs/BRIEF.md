@@ -1,5 +1,9 @@
 # Roofing Ops Demo — Build Brief (shared by every agent)
 
+> This is the original scoping brief the build agents worked from. Later work added Smart Order,
+> Production and Inventory & Material Costs; the README and `docs/FOUNDATION.md` describe the app
+> as it is now.
+
 Public portfolio demo: a smaller, cleaner, **clean-room** version of a private roofing-operations
 portal. ALL data is fictional. No sign-ins, no server, no API calls, no env vars. The data is a
 SQLite database that runs in the browser (see Stack).
@@ -19,7 +23,7 @@ SQLite database that runs in the browser (see Stack).
   from seed data. `npm run build` must pass with zero errors. Must deploy free to CF Pages/Vercel.
 - **Branch/commit only. Never push, never deploy.**
 - Client-facing copy: professional, no contractions-heavy slang, no codenames, no em-dash overuse.
-- Every dashboard count/stat is clickable and drills into its list (her standing rule).
+- Every dashboard count/stat is clickable and drills into its list (a standing rule).
 - Minimal decoration: no decorative pills/rings/glows behind active items. Mood via color depth.
 
 ## Git hygiene (recruiters will read this history)
@@ -61,14 +65,16 @@ Ciera Grace Consulting — no roofing company name.
 ## Layout
 - **Top bar** (every page): ☰ button (left) opens a slide-in sidebar menu (hidden by default on ALL
   sizes, closes on route change / Esc / backdrop click, focus-trapped), CG logo, title.
-- **Demo banner** pinned at very top, slim, wine bg / blush text:
-  "Demo data — the live app pulls from a confidential API; everything here is fictional."
+- **Demo banner** pinned at very top, slim, wine bg / blush text, one line that rotates through:
+  "Demo site · All data is fictional", "A partial version of an app built for a roofing company",
+  "Real company data stays private, so this uses sample data" and
+  "Click anything · Refresh anytime to reset the demo".
 - **Home `/`**: (1) **Company dashboard** light cream panel: grouped bar chart per PM —
   Replace (wine) vs Repair (gold), value labels on bars, legend; below it 4 stat tiles:
   total roofs + PM count, total squares, Replace↔Repair split bar, repair count. Every bar/tile
-  clicks to the filtered job list. (2) **8 section tiles** as big buttons: Estimating, AP / Payroll,
-  Contractors, Materials & Pricing, GM Tracker, Licensing Permits & Codes, Reports, Users &
-  Permissions. Grid 4 / 2 / 1 columns (desktop/tablet/phone).
+  clicks to the filtered job list. (2) **10 section tiles** as big buttons: Estimating, Smart Order, AP / Payroll,
+  Contractors, Inventory & Material Costs, Production, GM Tracker, Licensing Permits & Codes,
+  Reports, Users & Permissions. Grid 5 / 2 / 1 columns (desktop/tablet/phone).
 - Section pages: "← Dashboard" link, serif page title, content.
 - Must look great at 390px, 768px, 1280px, 1440px. No horizontal scroll; tables become cards or
   scroll inside their own container on phones.
@@ -88,7 +94,7 @@ Ciera Grace Consulting — no roofing company name.
    job address, line items, totals, status stamp (PAID/DUE). "Print / Save PDF" button using
    `window.print()` with print CSS (hide chrome). Mark Paid also available here.
 5. `/materials` — simplified price list from one fictional supplier (Summit Supply Co.); each item
-   links to its demo inventory row (`/materials#inv-...` or `/materials/inventory`): on-hand,
+   links to its demo inventory row (`/inventory/#inv-...`): on-hand,
    reorder point, low-stock flag.
 6. `/gm-tracker` — team (PM) names, jobs in each stage (e.g. Sold → Permitted → Scheduled →
    Built → Inspected → Invoiced → Closed), count per stage, **avg days in stage**. Click a stage

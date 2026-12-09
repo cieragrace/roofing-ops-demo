@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/shell/Logo";
 import { COMPANY, SUPPLIER } from "@/data/company";
 import { MATERIAL_ORDER_STATUS_LABELS, type MaterialOrder, type MaterialOrderStatus } from "@/data/types";
-import { formatDate, formatMoney, formatNumber, formatPercent } from "@/lib/format";
-import { ORDER_SECTIONS, orderSquaresFor, type OrderTotals } from "@/lib/smart-order";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { ORDER_SECTIONS, orderSquaresFor, percentLabel, type OrderTotals } from "@/lib/smart-order";
 
 /** Everything the printed form shows. A saved order row fits; so does an unsaved preview. */
 export interface PaperOrder extends Omit<MaterialOrder, "id" | "number" | "status">, OrderTotals {
@@ -159,7 +159,7 @@ export function MaterialOrderPaper({ order }: { order: PaperOrder }) {
           <dd className="tabular">{formatMoney(order.materialsCents)}</dd>
         </div>
         <div className="flex justify-between py-1">
-          <dt className="text-ink-soft">Sales tax ({formatPercent(order.taxBp / 10000, order.taxBp % 100 ? 1 : 0)})</dt>
+          <dt className="text-ink-soft">Sales tax ({percentLabel(order.taxBp / 100)})</dt>
           <dd className="tabular">{formatMoney(order.taxCents)}</dd>
         </div>
         <div className="flex justify-between py-1">

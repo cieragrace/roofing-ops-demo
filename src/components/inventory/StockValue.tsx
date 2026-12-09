@@ -39,7 +39,7 @@ export function StockValue({ categoryHref }: { categoryHref: (category: string) 
       />
       {total.unpriced > 0 && (
         <p className="border-t border-blush-deep/70 px-4 py-3 text-sm text-ink-soft sm:px-6">
-          {total.unpriced} {total.unpriced === 1 ? "item has" : "items have"} no unit cost yet, so the total is understated.{" "}
+          {total.unpriced} {total.unpriced === 1 ? "item has" : "items have"} no cost history yet, so the total is understated.{" "}
           <Link href="/inventory/?filter=unpriced" className="font-medium text-wine hover:underline">Show unpriced items</Link>
         </p>
       )}

@@ -22,12 +22,12 @@ import {
   type ProductionBreakdownRow,
 } from "@/lib/db/queries";
 import { formatDate, formatMoney, formatMoneyCompact, formatMonth, formatMonthShort, formatNumber, formatPercent } from "@/lib/format";
-import { isPeriodKey, PERIOD_MONTHS, periodLabel, periodMonths, periodRange, QUARTERS } from "@/lib/periods";
+import { isPeriodKey, PERIOD_MONTHS, periodDisplayRange, periodLabel, periodMonths, periodRange, QUARTERS } from "@/lib/periods";
 import { jobsHref, productionHref } from "@/lib/selectors";
 
 const LINK = "text-wine hover:underline";
 const TILE = "break-inside-avoid print:bg-white print:shadow-none";
-const avgTicket = (cents: number, built: number) => (built ? formatMoney(Math.round(cents / built), { cents: false }) : "—");
+const avgTicket = (cents: number, built: number) => (built ? formatMoney(Math.round(cents / built), { cents: false }) : "–");
 
 function pmColumns(period: string): Column<PmProductionRow>[] {
   return [
@@ -60,7 +60,9 @@ export function ProductionSummary() {
   const uid = useId();
   const raw = params.get("period");
   const period = isPeriodKey(raw) ? raw : "ytd";
+  // `from`/`to` feed the queries (text comparison); `shown` is the same range in real calendar dates.
   const { from, to } = periodRange(period);
+  const shown = periodDisplayRange(period);
   const label = periodLabel(period);
   const inPeriod = new Set(periodMonths(period));
 
@@ -83,7 +85,7 @@ export function ProductionSummary() {
   const tab = (key: string) => cn("-mb-px inline-flex min-h-11 items-center border-b-2 text-sm", period === key ? "border-wine font-semibold text-wine" : "border-transparent text-ink-soft hover:text-wine");
 
   return (
-    <>
+    <div className="production-print">
       <div className="no-print">
         <PageHeader
           title="Production Summary"
@@ -96,9 +98,10 @@ export function ProductionSummary() {
       <header className="mb-6 hidden items-start justify-between gap-6 border-b border-blush-deep pb-5 print:flex">
         <Logo variant="compact" />
         <div className="text-right">
-          <h1 className="text-3xl font-semibold leading-none text-wine">Production Summary: {label}</h1>
+          {/* Not a heading: the page title above is the one h1, and this repeats it on paper. */}
+          <div className="font-serif text-3xl font-semibold leading-none text-wine [font-variant-numeric:lining-nums]" data-testid="print-title">Production Summary: {label}</div>
           <p className="tabular mt-1.5 text-sm text-ink-soft">
-            {formatDate(from)} to {formatDate(to > DEMO_TODAY ? DEMO_TODAY : to)} · prepared {formatDate(DEMO_TODAY)} · {COMPANY.name}
+            {formatDate(shown.from)} to {formatDate(shown.to)} · prepared {formatDate(DEMO_TODAY)} · {COMPANY.name}
           </p>
         </div>
       </header>
@@ -143,12 +146,12 @@ export function ProductionSummary() {
           <StatTile label="Squares built" value={formatNumber(squares)} hint="Replaced and repaired" href={jobsHref({ built: period })} className={TILE} />
           <StatTile label="Revenue built" value={formatMoneyCompact(revenue)} hint="Contract value of roofs built" href={jobsHref({ built: period })} className={TILE} />
           <StatTile label="Average ticket" value={avgTicket(revenue, built)} hint="Revenue built per roof" href={jobsHref({ built: period })} className={TILE} />
-          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "—"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} className={TILE} />
+          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "–"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} className={TILE} />
         </div>
 
         <Card
           title="Sold vs built by month"
-          className="break-inside-avoid print:bg-white print:shadow-none"
+          className="production-chart break-inside-avoid print:bg-white print:shadow-none"
           action={
             <span className="flex items-center gap-4 text-sm text-chart-ink">
               <span className="flex items-center gap-1.5">
@@ -195,7 +198,7 @@ export function ProductionSummary() {
           </p>
         </Card>
 
-        <Card padding="none" title={`By project manager, ${label}`} className="print-plain print:bg-white">
+        <Card padding="none" title={`By project manager, ${label}`} className="print-plain break-inside-avoid print:bg-white">
           <DataTable
             caption={`Production by project manager, ${label}`}
             columns={pmColumns(period)}
@@ -236,6 +239,6 @@ export function ProductionSummary() {
           </Card>
         </div>
       </div>
-    </>
+    </div>
   );
 }

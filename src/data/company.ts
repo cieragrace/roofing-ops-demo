@@ -14,6 +14,6 @@ export const SUPPLIER = {
   priceListDate: "2026-10-01",
   address: "4100 Quarry Road",
   cityLine: "Golden, CO",
-  phone: "(303) 555-0142",
+  phone: "(303) 555-0150",
   email: "orders@summitsupply.example",
 } as const;

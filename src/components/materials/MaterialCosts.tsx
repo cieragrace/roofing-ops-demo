@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { StatTile } from "@/components/ui/StatTile";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import { getInventory, getPriceList } from "@/lib/db/queries";
-import { formatDateShort, formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 const FIELD = "mt-1 block h-11 w-full rounded-lg border border-blush-deep bg-cream px-3 text-[0.95rem] font-normal normal-case tracking-normal text-ink";
@@ -38,7 +38,7 @@ export function MaterialCosts() {
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatTile label="Items priced" value={formatNumber(items.length)} hint={`${categories.length} categories`} href="/materials/#price-list" />
         <StatTile label="Low stock" value={formatNumber(lowCount)} hint="At or below reorder point" href="/inventory/?filter=low" />
-        <StatTile label="Supplier" value={SUPPLIER.name} hint={`Costs dated ${formatDateShort(SUPPLIER.priceListDate)}`} href="/materials/#price-list" className="[&_p:nth-child(2)]:text-2xl sm:[&_p:nth-child(2)]:text-3xl" />
+        <StatTile label="Supplier" value={SUPPLIER.name} hint={`Costs dated ${formatDate(SUPPLIER.priceListDate)}`} href="/materials/#price-list" className="[&_p:nth-child(2)]:text-2xl sm:[&_p:nth-child(2)]:text-3xl" />
       </div>
 
       <Card padding="sm" className="mb-6">
@@ -62,7 +62,7 @@ export function MaterialCosts() {
       <p className="mb-3 px-1 text-sm text-ink-soft" aria-live="polite">
         <strong className="font-semibold text-ink">{visible.length}</strong> of {items.length} items
         {filtered && (
-          <button type="button" className="ml-3 font-medium text-wine hover:underline" onClick={() => { setSearch(""); setCategory(""); }}>
+          <button type="button" className="-my-2 ml-3 inline-flex min-h-10 items-center px-1 font-medium text-wine hover:underline" onClick={() => { setSearch(""); setCategory(""); }}>
             Clear search
           </button>
         )}
@@ -97,7 +97,7 @@ export function MaterialCosts() {
                     {row ? (
                       <>
                         {row.low && <span className="mr-2 text-xs text-gold-deep">Low</span>}
-                        <Link href={`/inventory/#${row.id}`} className="font-medium text-wine hover:underline">
+                        <Link href={`/inventory/#${row.id}`} className="-my-3 inline-block py-3 font-medium text-wine hover:underline">
                           {formatNumber(row.onHand)} on hand
                         </Link>
                       </>

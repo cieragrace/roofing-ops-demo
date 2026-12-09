@@ -6,7 +6,7 @@ import { SECTIONS } from "@/lib/sections";
 export function SectionTiles() {
   return (
     <nav aria-labelledby="sections-title" className="mt-8 sm:mt-10">
-      <h2 id="sections-title" className="text-2xl font-semibold text-wine sm:text-3xl">
+      <h2 id="sections-title" className="text-2xl font-semibold leading-tight text-wine">
         Sections
       </h2>
       <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-5">

@@ -10,7 +10,9 @@ export const INPUT =
 /**
  * A number box that is easy to type in: the text stays as typed while the box
  * has focus (so it can be emptied and retyped), and the value passed up is
- * always a finite number between `min` and `max`.
+ * always a finite number between `min` and `max`. A typed number outside that
+ * range is replaced in the box by the limit that was used, so the box never
+ * shows a number the form did not take.
  */
 export function NumberInput({
   id, value, onChange, min = 0, max, step = 1, className, ariaLabel,
@@ -31,9 +33,10 @@ export function NumberInput({
       step={step}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
-        setDraft(e.target.value);
         const n = e.target.valueAsNumber;
-        onChange(Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min);
+        const used = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+        setDraft(Number.isFinite(n) && used !== n ? String(used) : e.target.value);
+        onChange(used);
       }}
       onBlur={() => setDraft(null)}
     />

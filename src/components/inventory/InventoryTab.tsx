@@ -46,6 +46,8 @@ export function InventoryTab() {
   const [search, setSearch] = useState("");
   const [panel, setPanel] = useState<"move" | "count" | null>(() => (params.get("panel") === "move" ? "move" : null));
   const [countItem, setCountItem] = useState<string | null>(null);
+  // Bumped on every row Count click, so the panel restarts on that item even when it was the last one opened.
+  const [countNonce, setCountNonce] = useState(0);
 
   const summary = useQuery(getInventorySummary, []);
   const items = useQuery(getInventory, []);
@@ -76,8 +78,8 @@ export function InventoryTab() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
         <StatTile label="Items" value={formatNumber(summary.items)} hint="Shelved in the warehouse" href={href({})} />
         <StatTile label="Low stock" value={formatNumber(summary.low)} hint="At or below reorder point" href={href({ filter: "low" })} />
-        <StatTile label="Stock value" value={formatMoney(summary.valueCents, { cents: false })} hint="On hand at unit cost" href={href({ view: "value" })} />
-        <StatTile label="Unpriced" value={formatNumber(summary.unpriced)} hint="No unit cost yet" href={href({ filter: "unpriced" })} />
+        <StatTile label="Stock value" value={formatMoney(summary.valueCents, { cents: false })} hint="On hand at average cost paid" href={href({ view: "value" })} />
+        <StatTile label="Unpriced" value={formatNumber(summary.unpriced)} hint="No cost history yet" href={href({ filter: "unpriced" })} />
       </div>
 
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
@@ -86,7 +88,7 @@ export function InventoryTab() {
         <ButtonLink href="/inventory/reorder/" variant="secondary">Reorder sheet</ButtonLink>
       </div>
       {panel === "move" && <LogMovePanel initialJobId={params.get("job")} onClose={() => setPanel(null)} />}
-      {panel === "count" && <CountPanel key={countItem ?? "none"} initialItemId={countItem} onClose={() => setPanel(null)} />}
+      {panel === "count" && <CountPanel key={`${countItem ?? "none"}-${countNonce}`} initialItemId={countItem} onClose={() => setPanel(null)} />}
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-blush-deep">
         <div className="flex gap-6" role="group" aria-label="Inventory view">
@@ -124,6 +126,7 @@ export function InventoryTab() {
           ) : (
             <StockList items={visible} onCount={(i) => {
                 setCountItem(i.itemId);
+                setCountNonce((n) => n + 1);
                 setPanel("count");
                 requestAnimationFrame(() => document.getElementById("count-panel")?.scrollIntoView({ block: "start" }));
               }} />

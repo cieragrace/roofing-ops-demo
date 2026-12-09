@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
 import { contractorDocuments, contractors, DEMO_TODAY, inventory, inventoryMoves, invoices, jobMeasurements, jobs, materialOrders, municipalities, permissions, pms, priceList, requiredDocuments, roles, SPECIAL_ORDER_ITEM_IDS, users } from "../src/data";
-import { periodRange } from "../src/lib/periods";
+import { buildReplacement } from "../src/components/estimating/bid";
+import { COMPANY, SUPPLIER } from "../src/data/company";
+import { DOC_TYPES } from "../src/data/types";
+import { periodDisplayRange, periodRange } from "../src/lib/periods";
 import * as so from "../src/lib/smart-order";
 import * as q from "../src/lib/db/queries";
 
@@ -138,6 +141,13 @@ async function main() {
   assert.equal(summaries.reduce((a, s) => a + s.issues, 0), q.getComplianceIssues(db).length);
   assert.equal(summaries.find((s) => s.contractorId === "copper-finch")?.issues, 2);
 
+  // Documents come back grouped by contractor in list order, each contractor's types in DOC_TYPES order.
+  assert.deepEqual(
+    docRows.map((d) => `${d.contractorId}/${d.docType}`),
+    requiredDocuments.flatMap((r) => DOC_TYPES.filter((t) => r.types.includes(t)).map((t) => `${r.contractorId}/${t}`)),
+  );
+  assert.deepEqual(requiredDocuments.map((r) => r.contractorId), contractors.map((c) => c.id), "required documents are listed in contractor order");
+
   // Mark received: a missing W-9 is inserted, an expired certificate is renewed; both turn current.
   q.markDocumentReceived(db, "wren-thistle", "w9");
   assert.equal(docStatus("wren-thistle", "w9")?.status, "current");
@@ -156,6 +166,12 @@ async function main() {
   assert.throws(() => db.run("UPDATE contractor_documents SET expires_on = NULL WHERE doc_type = 'coi'"));
   // ---- Smart Order rules (pure functions in src/lib/smart-order.ts).
   // Bundles always round up; squares within 0.01 of a whole square stay clean.
+  // Estimating orders the same bundles as Smart Order: 50 sq + 10% is exactly 165 bundles, not 166.
+  const bid50 = buildReplacement({ squares: 50, pitchId: "walkable", layers: 1, shingleId: "ridgeline-arch", wastePct: 10, iceWaterLf: 0, dripEdgeLf: 0, ridgeVentLf: 0, redeckSheets: 0, overheadPct: 28, taxPct: 7.5 }, priceList);
+  assert.equal(bid50.lines.find((l) => l.id === "ridgeline-arch")?.qty, so.bundlesForSquares(so.orderSquaresFor(50, 10), 3));
+  assert.equal(bid50.lines.find((l) => l.id === "ridgeline-arch")?.qty, 165);
+  // Percent labels keep up to two decimals.
+  assert.deepEqual([725, 750, 700, 1000, 0].map((bp) => so.percentLabel(bp / 100)), ["7.25%", "7.5%", "7%", "10%", "0%"]);
   assert.equal(so.bundlesForSquares(32.1, 3), 97);
   assert.equal(so.bundlesForSquares(32, 3), 96);
   assert.equal(so.bundlesForSquares(32.01, 3), 96);
@@ -226,6 +242,10 @@ async function main() {
   const orders = q.getMaterialOrders(db);
   assert.equal(orders.length, materialOrders.length);
   assert.deepEqual(new Set(orders.map((o) => o.status)), new Set(["draft", "ordered", "delivered"]));
+  // An order that is still Ordered is on its way: its date is after the demo date. A delivered one is not.
+  assert.ok(materialOrders.filter((o) => o.status === "ordered").every((o) => o.deliveryDate > DEMO_TODAY));
+  assert.ok(materialOrders.filter((o) => o.status === "delivered").every((o) => o.deliveryDate <= DEMO_TODAY));
+  assert.ok(!contractors.some((c) => c.phone === SUPPLIER.phone || c.phone === COMPANY.phone), "the supplier, the company and each contractor have their own phone number");
   for (const seed of materialOrders) {
     const row = q.getMaterialOrder(db, seed.id);
     assert.ok(row?.seeded);
@@ -306,9 +326,22 @@ async function main() {
   assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: pullJob.id, lines: [{ itemId: "sealant", qty: 1.5 }] }));
   assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: "no-such-job", lines: [{ itemId: "sealant", qty: 1 }] }));
   assert.throws(() => q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "turbine-vent", qty: 1 }] }), "special-order items are not stocked");
+  // A job can return only what it has pulled and not yet returned; a rejected return writes nothing.
+  assert.deepEqual(new Map(q.getJobNetPulled(db, pullJob.id).map((r) => [r.itemId, r.qty])), new Map([["coil-nails", 3], ["sealant", 1]]));
+  assert.throws(() => q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "sealant", qty: 1 }, { itemId: "coil-nails", qty: 4 }] }), /Only 3 of .* left to return/);
+  assert.throws(() => q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "drip-edge", qty: 1 }] }), /has not been pulled to this job/);
+  assert.equal(onHandOf("sealant"), sealantBefore - 1);
   q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "coil-nails", qty: 2 }] });
   assert.equal(onHandOf("coil-nails"), coilBefore - 1);
   assert.equal(q.getInventoryMoves(db, { jobId: pullJob.id }).length, 2);
+  assert.deepEqual(q.getJobNetPulled(db, pullJob.id).find((r) => r.itemId === "coil-nails"), { itemId: "coil-nails", qty: 1 });
+  assert.throws(() => q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "coil-nails", qty: 2 }] }), /Only 1 of/);
+  // No job, seeded or in this run, has returned more of an item than it pulled.
+  assert.deepEqual(
+    q.all(db, `SELECT m.job_id AS jobId, l.item_id AS itemId FROM inventory_move_lines l JOIN inventory_moves m ON m.id = l.move_id
+      WHERE m.type IN ('pull', 'return') GROUP BY m.job_id, l.item_id HAVING SUM(CASE m.type WHEN 'pull' THEN l.qty ELSE -l.qty END) < 0`),
+    [],
+  );
 
   // Count: counted minus on hand is the difference, saved as an adjustment, and the count date moves up.
   const cap = onHandOf("cap-nails");
@@ -379,6 +412,14 @@ async function main() {
     for (const b of q.getBuiltByMunicipality(db, from, to)) assert.equal(q.getJobs(db, { built: period, muni: b.id }).length, b.count);
     assert.equal(q.getBuiltByShingle(db, from, to).reduce((a, b) => a + b.count, 0), builtJobs.length);
   }
+  // The printed range uses real month ends and stops at the demo date; the query range keeps day 31.
+  assert.deepEqual(periodDisplayRange("2026-06"), { from: "2026-06-01", to: "2026-06-30" });
+  assert.deepEqual(periodDisplayRange("2026-02"), { from: "2026-02-01", to: "2026-02-28" });
+  assert.deepEqual(periodDisplayRange("q2"), { from: "2026-04-01", to: "2026-06-30" });
+  assert.deepEqual(periodDisplayRange("q3"), { from: "2026-07-01", to: "2026-09-30" });
+  assert.deepEqual(periodDisplayRange("q4"), { from: "2026-10-01", to: DEMO_TODAY });
+  assert.deepEqual(periodDisplayRange("ytd"), { from: "2026-01-01", to: DEMO_TODAY });
+  assert.equal(periodRange("q2").to, "2026-06-31");
   const byMonth = q.getSoldBuiltByMonth(db);
   assert.equal(byMonth.reduce((a, m) => a + m.sold, 0), jobs.length);
   assert.equal(byMonth.reduce((a, m) => a + m.built, 0), jobs.filter((j) => j.stageDates.built).length);

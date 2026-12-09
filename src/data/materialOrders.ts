@@ -15,6 +15,8 @@ interface Plan {
   delivery: boolean;
   /** Delivery date, in days after the order date. */
   leadDays: number;
+  /** An order still on its way: delivery date in days after the demo date instead. */
+  dueInDays?: number;
   shingleColor: string;
   dripEdgeColor: string;
   ventItemId: string;
@@ -34,7 +36,7 @@ const PLANS: Plan[] = [
     notes: "Call the project manager 30 minutes before arrival.",
   },
   {
-    status: "ordered", stages: ["scheduled"], delivery: true, leadDays: 4,
+    status: "ordered", stages: ["scheduled"], delivery: true, leadDays: 4, dueInDays: 4,
     shingleColor: "Driftwood", dripEdgeColor: "Brown", ventItemId: "box-vent", redeckSheets: 0, overrides: { "coil-nails": 4 },
     instructions: "Ground drop on the driveway. No rooftop access for the boom truck.",
     crewNotes: "Steep rear slope. Bring roof jacks and harnesses.",
@@ -101,7 +103,7 @@ function build(): MaterialOrder[] {
       status: plan.status,
       createdOn,
       delivery: plan.delivery,
-      deliveryDate: addDays(createdOn, plan.leadDays),
+      deliveryDate: plan.dueInDays !== undefined ? addDays(DEMO_TODAY, plan.dueInDays) : addDays(createdOn, plan.leadDays),
       instructions: plan.instructions,
       crewNotes: plan.crewNotes,
       notes: plan.notes,

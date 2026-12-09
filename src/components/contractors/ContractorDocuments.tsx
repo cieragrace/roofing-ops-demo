@@ -46,7 +46,7 @@ export function ContractorDocuments({ contractor }: { contractor: Contractor }) 
         if (!d.expiresOn) return <span className="text-ink-soft">No expiration</span>;
         return (
           <>
-            <span className="sm:hidden">{formatDateShort(d.expiresOn)}</span>
+            <span className="sm:hidden">{d.expiresOn && d.expiresOn.slice(0, 4) !== DEMO_TODAY.slice(0, 4) ? formatDate(d.expiresOn) : formatDateShort(d.expiresOn)}</span>
             <span className="hidden sm:inline">{formatDate(d.expiresOn)}</span>
             <span className="text-ink-soft"> · {relativeDays(d.daysLeft ?? 0)}</span>
           </>

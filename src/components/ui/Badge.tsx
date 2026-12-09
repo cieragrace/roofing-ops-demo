@@ -37,7 +37,7 @@ export type Status =
   | "inactive";
 
 const STATUS: Record<Status, { tone: BadgeTone; label: string }> = {
-  paid: { tone: "gold", label: "Paid" },
+  paid: { tone: "sage", label: "Paid" },
   due: { tone: "wine", label: "Due" },
   overdue: { tone: "solid", label: "Overdue" },
   active: { tone: "sage", label: "Active" },
