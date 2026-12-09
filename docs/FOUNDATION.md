@@ -178,7 +178,9 @@ Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app
 DataTable is a table from 640px and a two-line card below. `mobile` places a column in the
 card: `"title"` (line 1, after the primary column), `"aside"` (right end of line 1), `"meta"`
 (line 2, muted), `"trailing"` (right end of line 2, the amount or status) or `"hidden"`.
-By default the last right-aligned column is trailing and the rest are meta.
+By default the last right-aligned column is trailing and the rest are meta. `mobileLabel` puts a
+label before the value in the card (`true` for the header, or a shorter string). `className`
+applies to the header cell too, so `"hidden lg:table-cell"` drops a minor column on tablets.
 
 With `rowHref` the whole row is a link. Use one kind of link target per table: a row link, or
 links inside cells, never both. A button in a row-link table needs `className="relative z-10"`.
