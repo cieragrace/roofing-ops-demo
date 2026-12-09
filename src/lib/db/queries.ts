@@ -1141,6 +1141,8 @@ export interface InventoryMoveRow extends Omit<InventoryMove, "lines"> {
   jobNumber: string | null;
   jobCustomer: string | null;
   orderNumber: string | null;
+  /** True for the sample orders in the seed (they have static pages); see `orderHref`. */
+  orderSeeded: boolean;
 }
 
 export interface InventoryMoveFilter {
@@ -1155,10 +1157,10 @@ export function getInventoryMoves(db: Database, filter: InventoryMoveFilter = {}
   const params = { $jobId: filter.jobId, $orderId: filter.orderId, $itemId: filter.itemId };
   const where = `($jobId IS NULL OR m.job_id = $jobId) AND ($orderId IS NULL OR m.order_id = $orderId)
     AND ($itemId IS NULL OR EXISTS (SELECT 1 FROM inventory_move_lines x WHERE x.move_id = m.id AND x.item_id = $itemId))`;
-  const moves = all<Omit<InventoryMoveRow, "lines">>(
+  const moves = all<Omit<InventoryMoveRow, "lines" | "orderSeeded"> & { orderSeeded: number | null }>(
     db,
     `SELECT m.id, m.type, m.moved_on AS movedOn, m.job_id AS jobId, j.number AS jobNumber, j.customer AS jobCustomer,
-            m.order_id AS orderId, o.number AS orderNumber, m.note
+            m.order_id AS orderId, o.number AS orderNumber, COALESCE(o.seeded, 0) AS orderSeeded, m.note
      FROM inventory_moves m
      LEFT JOIN jobs j ON j.id = m.job_id
      LEFT JOIN material_orders o ON o.id = m.order_id
@@ -1179,7 +1181,7 @@ export function getInventoryMoves(db: Database, filter: InventoryMoveFilter = {}
   );
   const byMove = new Map<string, InventoryMoveLineRow[]>();
   for (const { moveId, ...line } of lines) byMove.set(moveId, [...(byMove.get(moveId) ?? []), line]);
-  return moves.map((m) => ({ ...m, lines: byMove.get(m.id) ?? [] }));
+  return moves.map((m) => ({ ...m, orderSeeded: m.orderSeeded === 1, lines: byMove.get(m.id) ?? [] }));
 }
 
 export interface MoveInput {
