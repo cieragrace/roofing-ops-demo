@@ -71,7 +71,7 @@ export function ContractorsList() {
   return (
     <>
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <StatTile label="Paid this year" value={formatMoney(totalPaid, { cents: false })} hint="Highest paid first" href="/contractors/?sort=paid" />
+        <StatTile label="Paid this year" value={formatMoney(totalPaid, { cents: false })} hint={`Across ${plural(all.filter((c) => c.paidCents > 0).length, "contractor", "contractors")}`} href="/contractors/?sort=paid" />
         <StatTile label="Due now" value={formatMoney(totalDue, { cents: false })} hint={`${withDue} contractors with open invoices`} href="/contractors/?show=due" />
         <StatTile label="Compliance issues" value={formatNumber(issueTotal)} hint={issueTotal ? `Across ${plural(withIssues, "contractor", "contractors")}` : "All documents current"} href="/contractors/?show=issues" />
         <StatTile label="Active contractors" value={formatNumber(active.length)} hint="Invoiced this year" href="/contractors/" />
