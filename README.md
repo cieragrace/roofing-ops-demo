@@ -4,11 +4,24 @@ A clickable operations portal for a roofing company: bids, accounts payable, con
 
 **Live demo:** [cgc-roofing-ops-demo.vercel.app](https://cgc-roofing-ops-demo.vercel.app)
 
+> **This is a demo, not the product.** It is a partial, clean-room rebuild of a full production operations platform I built for a roofing company. It shows a portion of that app's screens and workflows on fictional data, so the real company's information stays private.
+
 ![Company dashboard and section tiles](docs/screens/home-1440.png)
 
-## Demo data
+## About this demo
 
-This is a clean-room demo of a production operations portal I built for a roofing company. The real app pulls from a confidential API. Nothing from it is reused here: every person, company, address, license number and dollar amount in this repository is fictional, and there are no logins.
+**Based on a full production app.** I built and run an operations platform that a roofing company uses every day across every department: estimating, purchasing and material ordering, production, accounting (accounts payable and contractor payroll), contractor compliance, permits and licensing, reporting, and user administration. I also manage those departments.
+
+**This repository is only a portion of that build.** It recreates a selection of the real app's screens and flows so they can be shown publicly. The full app also includes things this demo leaves out, such as:
+
+- sign-in with role-based access for office staff, sales and outside contractors
+- a contractor portal for submitting invoices and accepting work
+- sync with the company's job-management system through its API
+- supplier invoice intake and material cost tracking against actual invoices
+- email notifications
+- a hosted production database with migrations
+
+**Clean room, fictional data.** No code, data, names, prices, addresses or integrations were copied from the production app. Every person, company, address, license number and dollar amount here is invented, and there are no logins or outside API calls. The data is a small SQLite database that runs in your browser: click anything, mark invoices paid, save orders, log stock moves. Nothing is saved, and a refresh resets the demo.
 
 ## The problem
 
