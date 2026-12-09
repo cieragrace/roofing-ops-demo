@@ -1,10 +1,12 @@
-// The eight sections shown on the home grid and in the sidebar menu.
+// The ten sections shown on the home grid and in the sidebar menu.
 
 export type SectionIcon =
   | "estimating"
+  | "orders"
   | "ap"
   | "contractors"
   | "materials"
+  | "production"
   | "gm"
   | "licensing"
   | "reports"
@@ -19,9 +21,11 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { id: "estimating", href: "/estimating/", title: "Estimating", description: "Build repair and replacement bids." },
+  { id: "orders", href: "/orders/", title: "Smart Order", description: "Build supplier material orders from roof measurements." },
   { id: "ap", href: "/ap/", title: "AP / Payroll", description: "Open invoices and what is due this week." },
   { id: "contractors", href: "/contractors/", title: "Contractors", description: "Crews, trades and invoice history." },
   { id: "materials", href: "/materials/", title: "Materials & Pricing", description: "Supplier price list and inventory." },
+  { id: "production", href: "/production/", title: "Production", description: "Sold vs built by project manager and period." },
   { id: "gm", href: "/gm-tracker/", title: "GM Tracker", description: "Every job by stage, per project manager." },
   { id: "licensing", href: "/licensing/", title: "Licensing, Permits & Codes", description: "Licenses and rules by municipality." },
   { id: "reports", href: "/reports/", title: "Reports", description: "Production, performance and payouts." },
