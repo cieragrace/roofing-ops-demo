@@ -141,6 +141,8 @@ export interface InspectionLogEntry {
   type: InspectionType;
   date: ISODate;
   result: InspectionResult;
+  /** Name of one of the municipality's inspectors. */
+  inspector: string;
   note: string;
 }
 
@@ -160,12 +162,16 @@ export interface Municipality {
   codeEdition: string;
   codeNotes: string[];
   permit: {
+    /** False where a re-roof needs no permit; `feeCents` is then 0. */
+    required: boolean;
     feeCents: Cents;
     turnaroundDays: number;
     portal: string;
     steps: string[];
   };
   inspections: InspectionRequirement[];
+  /** The municipality's building inspectors (fictional). */
+  inspectors: string[];
   inspectionLog: InspectionLogEntry[];
 }
 

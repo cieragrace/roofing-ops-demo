@@ -56,7 +56,12 @@ const codeColumns: Column<MunicipalityRow>[] = [
   {
     key: "permit",
     header: "Re-roof permit",
-    cell: (m) => `Required · ${formatMoney(m.permit.feeCents, { cents: false })} · ${m.permit.turnaroundDays} ${m.permit.turnaroundDays === 1 ? "day" : "days"}`,
+    cell: (m) =>
+      m.permit.required ? (
+        `Required · ${formatMoney(m.permit.feeCents, { cents: false })} · ${m.permit.turnaroundDays} ${m.permit.turnaroundDays === 1 ? "day" : "days"}`
+      ) : (
+        <span className="text-ink-soft">Not required · job notice only</span>
+      ),
   },
   { key: "mid", header: "Mid-roof", mobile: "hidden", cell: (m) => yesNo(m.inspections.find((i) => i.type === "mid-roof")?.required ?? false) },
   { key: "final", header: "Final", mobile: "hidden", cell: (m) => yesNo(m.inspections.find((i) => i.type === "final")?.required ?? false) },

@@ -75,6 +75,17 @@ async function main() {
   // Constraints hold: a paid invoice must have a paid date.
   assert.throws(() => db.run("UPDATE invoices SET paid_at = NULL WHERE id = $id", { $id: due.id }));
 
+  // Permit rules and inspectors come from the database.
+  const munis = q.getMunicipalities(db);
+  assert.ok(munis.some((m) => !m.permit.required), "one municipality should not require a re-roof permit");
+  assert.ok(munis.every((m) => m.permit.required || m.permit.feeCents === 0));
+  for (const m of munis) {
+    assert.ok(q.getInspectionLog(db, { muniId: m.id }).every((r) => m.inspectors.includes(r.inspector)));
+  }
+  const noPermit = new Set(munis.filter((m) => !m.permit.required).map((m) => m.id));
+  assert.ok(q.getPermitAudit(db).every((r) => r.issue !== "no-permit" || !noPermit.has(r.muniId)));
+  assert.ok(q.getInspectionSchedule(db).every((r) => (r.result === "scheduled") === (r.inspector === null)));
+
   // Licensing and report additions.
   assert.equal(q.getInspectionSchedule(db).length, q.getInspectionLog(db).length + q.getJobs(db, { stage: "built" }).length);
   assert.ok(q.getInspectionSchedule(db, "lakewood").every((r) => r.muniId === "lakewood"));

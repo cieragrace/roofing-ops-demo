@@ -7,26 +7,10 @@ import { Card } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { DEMO_TODAY } from "@/data/types";
 import { useQuery } from "@/lib/db/DemoDbProvider";
-import { getInspectionSchedule, getMunicipalities, getMunicipality, type InspectionScheduleRow } from "@/lib/db/queries";
+import { getInspectionSchedule, getMunicipality, type InspectionScheduleRow } from "@/lib/db/queries";
 import { daysBetween, formatDate, formatDateShort, formatMoney } from "@/lib/format";
 import { jobsHref, licenseStatus } from "@/lib/selectors";
 import { LicenseStatus } from "./LicenseStatus";
-
-// Fictional inspectors. Each municipality has two; an entry picks one by its id.
-const INSPECTORS = [
-  ["Dana Whitlock", "Reuben Okafor"],
-  ["Imani Castellanos", "Walter Prescott"],
-  ["Greta Lindahl", "Marcus Odum"],
-  ["Soledad Rivera", "Hollis Brandt"],
-  ["Priya Anand", "Desmond Hale"],
-  ["Nora Fitzgerald", "Tomas Beaumont"],
-];
-
-function inspectorFor(row: InspectionScheduleRow, muniIndex: number): string {
-  const pair = INSPECTORS[muniIndex % INSPECTORS.length];
-  const digits = Number(row.jobId.replace(/\D/g, "")) || 0;
-  return pair[digits % 2];
-}
 
 const TYPE_LABEL = { "mid-roof": "Mid-roof", final: "Final", ladder: "Ladder" } as const;
 
@@ -39,7 +23,6 @@ function ResultBadge({ result }: { result: InspectionScheduleRow["result"] }) {
 export function MunicipalityDetail({ id }: { id: string }) {
   const muni = useQuery((db) => getMunicipality(db, id), [id]);
   const log = useQuery((db) => getInspectionSchedule(db, id), [id]);
-  const index = Math.max(0, useQuery(getMunicipalities, []).findIndex((m) => m.id === id));
 
   if (!muni) {
     return <PageHeader title="Municipality not found" subtitle="This municipality is not in the demo data." backHref="/licensing/" backLabel="Licensing" />;
@@ -63,7 +46,7 @@ export function MunicipalityDetail({ id }: { id: string }) {
     },
     { key: "type", header: "Type", cell: (r) => TYPE_LABEL[r.type] },
     { key: "result", header: "Result", mobile: "trailing", cell: (r) => <ResultBadge result={r.result} /> },
-    { key: "inspector", header: "Inspector", cell: (r) => inspectorFor(r, index) },
+    { key: "inspector", header: "Inspector", cell: (r) => r.inspector ?? "Not assigned" },
   ];
 
   return (
@@ -107,8 +90,10 @@ export function MunicipalityDetail({ id }: { id: string }) {
 
         <Card title="Permit process" className="lg:col-span-3">
           <p className="mb-4 text-sm text-ink-soft">
-            {muni.permit.portal} · fee {formatMoney(muni.permit.feeCents, { cents: false })} · typical turnaround {muni.permit.turnaroundDays}{" "}
-            {muni.permit.turnaroundDays === 1 ? "business day" : "business days"}
+            {muni.permit.required
+              ? `Re-roof permit required · ${muni.permit.portal} · fee ${formatMoney(muni.permit.feeCents, { cents: false })}`
+              : `No re-roof permit required · ${muni.permit.portal} · no fee`}{" "}
+            · typical turnaround {muni.permit.turnaroundDays} {muni.permit.turnaroundDays === 1 ? "business day" : "business days"}
           </p>
           <ol className="space-y-3">
             {muni.permit.steps.map((step, i) => (

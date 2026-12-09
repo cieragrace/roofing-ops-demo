@@ -530,12 +530,12 @@ export interface MunicipalityRow extends Omit<Municipality, "inspectionLog"> {
 function loadMunicipalities(db: Database, id?: string): MunicipalityRow[] {
   const p: Params = { $id: id };
   const rows = all<{
-    id: string; name: string; county: string; codeEdition: string; feeCents: number; turnaroundDays: number;
-    portal: string; licenseName: string; licenseNumber: string; issued: string; expiration: string; jobCount: number;
+    id: string; name: string; county: string; codeEdition: string; permitRequired: number; feeCents: number;
+    turnaroundDays: number; portal: string; licenseName: string; licenseNumber: string; issued: string; expiration: string; jobCount: number;
   }>(
     db,
     `SELECT m.id, m.name, m.county, m.code_edition AS codeEdition,
-            m.permit_fee_cents AS feeCents, m.permit_turnaround_days AS turnaroundDays, m.permit_portal AS portal,
+            m.reroof_permit_required AS permitRequired, m.permit_fee_cents AS feeCents, m.permit_turnaround_days AS turnaroundDays, m.permit_portal AS portal,
             l.name AS licenseName, l.number AS licenseNumber, l.issued, l.expiration,
             (SELECT COUNT(*) FROM jobs j WHERE j.muni_id = m.id) AS jobCount
      FROM municipalities m JOIN licenses l ON l.muni_id = m.id
@@ -547,6 +547,8 @@ function loadMunicipalities(db: Database, id?: string): MunicipalityRow[] {
     db, `SELECT muni_id AS muniId, note FROM code_notes WHERE ($id IS NULL OR muni_id = $id) ORDER BY muni_id, position`, p);
   const steps = all<{ muniId: string; step: string }>(
     db, `SELECT muni_id AS muniId, step FROM permit_steps WHERE ($id IS NULL OR muni_id = $id) ORDER BY muni_id, position`, p);
+  const inspectors = all<{ muniId: string; name: string }>(
+    db, `SELECT muni_id AS muniId, name FROM inspectors WHERE ($id IS NULL OR muni_id = $id) ORDER BY id`, p);
   const reqs = all<{ muniId: string; type: InspectionRequirement["type"]; required: number; note: string }>(
     db,
     `SELECT muni_id AS muniId, type, required, note FROM inspection_requirements
@@ -562,12 +564,14 @@ function loadMunicipalities(db: Database, id?: string): MunicipalityRow[] {
     codeEdition: r.codeEdition,
     codeNotes: notes.filter((n) => n.muniId === r.id).map((n) => n.note),
     permit: {
+      required: r.permitRequired === 1,
       feeCents: r.feeCents,
       turnaroundDays: r.turnaroundDays,
       portal: r.portal,
       steps: steps.filter((s) => s.muniId === r.id).map((s) => s.step),
     },
     inspections: reqs.filter((q) => q.muniId === r.id).map((q) => ({ type: q.type, required: q.required === 1, note: q.note })),
+    inspectors: inspectors.filter((i) => i.muniId === r.id).map((i) => i.name),
     jobCount: r.jobCount,
   }));
 }
@@ -591,9 +595,10 @@ export interface InspectionRow extends InspectionLogEntry {
 export function getInspectionLog(db: Database, filter: { muniId?: string | null; jobId?: string | null } = {}): InspectionRow[] {
   return all<InspectionRow>(
     db,
-    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, i.note,
+    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, n.name AS inspector, i.note,
             j.number AS jobNumber, j.address AS jobAddress, m.name AS muniName
      FROM inspections i
+     JOIN inspectors n ON n.id = i.inspector_id
      JOIN jobs j ON j.id = i.job_id
      JOIN municipalities m ON m.id = i.muni_id
      WHERE ($muni IS NULL OR i.muni_id = $muni) AND ($job IS NULL OR i.job_id = $job)
@@ -663,8 +668,10 @@ export function togglePermission(db: Database, roleId: RoleId, permissionId: Per
 export type ScheduledInspectionResult = InspectionLogEntry["result"] | "scheduled";
 
 /** A logged inspection, or a final inspection still waiting to happen. */
-export interface InspectionScheduleRow extends Omit<InspectionRow, "result"> {
+export interface InspectionScheduleRow extends Omit<InspectionRow, "result" | "inspector"> {
   result: ScheduledInspectionResult;
+  /** Null until an inspector is assigned to a scheduled visit. */
+  inspector: string | null;
 }
 
 /**
@@ -675,16 +682,17 @@ export interface InspectionScheduleRow extends Omit<InspectionRow, "result"> {
 export function getInspectionSchedule(db: Database, muniId?: string | null): InspectionScheduleRow[] {
   return all<InspectionScheduleRow>(
     db,
-    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, i.note,
+    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, n.name AS inspector, i.note,
             j.number AS jobNumber, j.address AS jobAddress, m.name AS muniName
      FROM inspections i
+     JOIN inspectors n ON n.id = i.inspector_id
      JOIN jobs j ON j.id = i.job_id
      JOIN municipalities m ON m.id = i.muni_id
      WHERE ($muni IS NULL OR i.muni_id = $muni)
      UNION ALL
      SELECT 'sched-' || j.id, j.muni_id, j.id, 'final',
             date($today, '+' || (1 + (CAST(j.id AS INTEGER) % 5)) || ' day'),
-            'scheduled', 'Final inspection scheduled.',
+            'scheduled', NULL, 'Final inspection scheduled.',
             j.number, j.address, m.name
      FROM jobs j JOIN municipalities m ON m.id = j.muni_id
      WHERE j.stage = 'built' AND ($muni IS NULL OR j.muni_id = $muni)
@@ -715,7 +723,7 @@ export interface PermitAuditRow {
 
 /**
  * Jobs with a permit or inspection gap:
- *  no-permit    sold more than 7 days ago, no permit pulled yet
+ *  no-permit    sold more than 7 days ago in a municipality that requires a re-roof permit, none pulled yet
  *  no-mid-roof  replacement built in a municipality that requires a mid-roof inspection, none logged
  *  no-final     built, and no final inspection logged
  *  failed-final failed a final inspection and has not passed since
@@ -730,7 +738,7 @@ export function getPermitAudit(db: Database): PermitAuditRow[] {
        SELECT ${cols}, 'no-permit' AS issue, s.reached_on AS sinceDate,
               CAST(julianday($today) - julianday(s.reached_on) AS INTEGER) AS daysOpen
        ${from} JOIN job_stage_events s ON s.job_id = j.id AND s.stage = 'sold'
-       WHERE j.stage = 'sold' AND s.reached_on <= date($today, '-7 day')
+       WHERE j.stage = 'sold' AND m.reroof_permit_required = 1 AND s.reached_on <= date($today, '-7 day')
        UNION ALL
        SELECT ${cols}, 'no-mid-roof', b.reached_on,
               CAST(julianday($today) - julianday(b.reached_on) AS INTEGER)
@@ -758,6 +766,8 @@ export interface PermitCoverageRow {
   muniId: string;
   muniName: string;
   jobs: number;
+  /** False where a re-roof needs no permit. */
+  permitRequired: boolean;
   /** Jobs that reached the permitted stage. */
   permitted: number;
   /** Jobs with at least one passed final inspection. */
@@ -768,9 +778,9 @@ export interface PermitCoverageRow {
 
 /** Permit and inspection coverage per municipality. */
 export function getPermitCoverage(db: Database): PermitCoverageRow[] {
-  return all<PermitCoverageRow>(
+  return all<Omit<PermitCoverageRow, "permitRequired"> & { permitRequired: number }>(
     db,
-    `SELECT m.id AS muniId, m.name AS muniName,
+    `SELECT m.id AS muniId, m.name AS muniName, m.reroof_permit_required AS permitRequired,
             (SELECT COUNT(*) FROM jobs j WHERE j.muni_id = m.id) AS jobs,
             (SELECT COUNT(*) FROM jobs j JOIN job_stage_events e ON e.job_id = j.id AND e.stage = 'permitted'
               WHERE j.muni_id = m.id) AS permitted,
@@ -778,5 +788,5 @@ export function getPermitCoverage(db: Database): PermitCoverageRow[] {
               WHERE i.muni_id = m.id AND i.type = 'final' AND i.result = 'pass') AS finalsPassed,
             (SELECT COUNT(*) FROM inspections i WHERE i.muni_id = m.id AND i.result = 'fail') AS failures
      FROM municipalities m ORDER BY m.sort_order`,
-  );
+  ).map((r) => ({ ...r, permitRequired: r.permitRequired === 1 }));
 }

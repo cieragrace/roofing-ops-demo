@@ -46,7 +46,7 @@ function insertAll(db: Database, table: string, columns: string[], rows: SqlValu
 async function main() {
   const SQL = await initSqlJs({ locateFile: () => wasmPath });
   const db = new SQL.Database();
-  // Small pages keep this many-table, few-row database compact (about 70 KB instead of 250 KB).
+  // Small pages keep this many-table, few-row database compact.
   db.run("PRAGMA page_size = 1024");
   db.run(readFileSync(path.join(root, "db", "schema.sql"), "utf8"));
   db.run("BEGIN");
@@ -65,8 +65,13 @@ async function main() {
   insertAll(db, "inventory", ["item_id", "on_hand", "reorder_point", "location", "last_counted"],
     inventory.map((r) => [r.itemId, r.onHand, r.reorderPoint, r.location, r.lastCounted]));
 
-  insertAll(db, "municipalities", ["id", "name", "county", "code_edition", "permit_fee_cents", "permit_turnaround_days", "permit_portal", "sort_order"],
-    municipalities.map((m, i) => [m.id, m.name, m.county, m.codeEdition, m.permit.feeCents, m.permit.turnaroundDays, m.permit.portal, i + 1]));
+  insertAll(db, "municipalities", ["id", "name", "county", "code_edition", "reroof_permit_required", "permit_fee_cents", "permit_turnaround_days", "permit_portal", "sort_order"],
+    municipalities.map((m, i) => [m.id, m.name, m.county, m.codeEdition, m.permit.required ? 1 : 0, m.permit.feeCents, m.permit.turnaroundDays, m.permit.portal, i + 1]));
+
+  // Inspector ids are assigned here; the seed refers to inspectors by municipality and name.
+  const inspectorRows = municipalities.flatMap((m) => m.inspectors.map((name) => ({ muniId: m.id, name })));
+  const inspectorId = new Map(inspectorRows.map((r, i) => [`${r.muniId}/${r.name}`, i + 1]));
+  insertAll(db, "inspectors", ["id", "muni_id", "name"], inspectorRows.map((r, i) => [i + 1, r.muniId, r.name]));
 
   insertAll(db, "licenses", ["muni_id", "name", "number", "issued", "expiration"],
     municipalities.map((m) => [m.id, m.license.name, m.license.number, m.license.issued, m.license.expiration]));
@@ -88,8 +93,12 @@ async function main() {
   insertAll(db, "job_stage_events", ["job_id", "stage", "reached_on"],
     jobs.flatMap((j) => STAGES.filter((s) => j.stageDates[s]).map((s) => [j.id, s, j.stageDates[s] as string])));
 
-  insertAll(db, "inspections", ["id", "muni_id", "job_id", "type", "date", "result", "note"],
-    inspectionLog.map((e) => [e.id, e.muniId, e.jobId, e.type, e.date, e.result, e.note]));
+  insertAll(db, "inspections", ["id", "muni_id", "job_id", "inspector_id", "type", "date", "result", "note"],
+    inspectionLog.map((e) => {
+      const id = inspectorId.get(`${e.muniId}/${e.inspector}`);
+      if (id === undefined) throw new Error(`Inspection ${e.id}: ${e.inspector} is not an inspector for ${e.muniId}`);
+      return [e.id, e.muniId, e.jobId, id, e.type, e.date, e.result, e.note];
+    }));
 
   insertAll(db, "invoices", ["id", "number", "contractor_id", "job_id", "issue_date", "due_date", "paid_at", "status", "memo"],
     invoices.map((v) => [v.id, v.number, v.contractorId, v.jobId, v.issueDate, v.dueDate, v.paidDate, v.status, v.memo ?? null]));
