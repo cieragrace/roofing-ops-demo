@@ -202,8 +202,9 @@ CREATE TABLE invoice_lines (
 ) WITHOUT ROWID;
 
 -- Invoice totals in cents, so every report sums the same way.
+-- Each line is rounded to whole cents first, then summed (the same order the UI uses).
 CREATE VIEW invoice_totals AS
-SELECT invoice_id, CAST(ROUND(SUM(qty * unit_cents)) AS INTEGER) AS total_cents
+SELECT invoice_id, SUM(CAST(ROUND(qty * unit_cents) AS INTEGER)) AS total_cents
 FROM invoice_lines
 GROUP BY invoice_id;
 

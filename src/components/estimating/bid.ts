@@ -2,6 +2,7 @@
 
 import { LABOR_RATES, PITCH_OPTIONS, REPAIR_ADD_ONS } from "@/data/rates";
 import type { PriceItem } from "@/data/types";
+import { lineTotalCents } from "@/lib/selectors";
 
 export type BidGroup = "Materials" | "Labor" | "Other";
 
@@ -14,7 +15,6 @@ export interface BidLine {
   unitCents: number;
 }
 
-export const lineCents = (l: Pick<BidLine, "qty" | "unitCents">) => Math.round(l.qty * l.unitCents);
 
 export interface BidTotals {
   materialsCents: number;
@@ -28,7 +28,7 @@ export interface BidTotals {
 
 /** Overhead and profit apply to the whole subtotal; sales tax applies to materials only. */
 export function totalsFor(lines: BidLine[], overheadRate: number, taxRate: number): BidTotals {
-  const sum = (g: BidGroup) => lines.filter((l) => l.group === g).reduce((n, l) => n + lineCents(l), 0);
+  const sum = (g: BidGroup) => lines.filter((l) => l.group === g).reduce((n, l) => n + lineTotalCents(l), 0);
   const materialsCents = sum("Materials");
   const laborCents = sum("Labor");
   const otherCents = sum("Other");

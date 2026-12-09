@@ -64,15 +64,15 @@ export function formatDateShort(iso: string | null | undefined): string {
   return `${MONTHS_SHORT[m - 1]} ${d}`;
 }
 
+/** "2026-11-20" or "2026-11" -> "Nov". */
+export function formatMonthShort(iso: string): string {
+  return MONTHS_SHORT[parts(iso).m - 1];
+}
+
 /** "2026-11-20" or "2026-11" -> "November 2026". */
 export function formatMonth(iso: string): string {
   const { y, m } = parts(iso);
   return `${MONTHS_LONG[m - 1]} ${y}`;
-}
-
-/** "2026-11-20" -> "2026-11" (month bucket key). */
-export function monthKey(iso: string): string {
-  return iso.slice(0, 7);
 }
 
 function toUtc(iso: string): number {

@@ -24,5 +24,3 @@ export const pms: PM[] = [
   pm("Renee Abernathy", "North metro", "0117"),
   pm("Caleb Sorensen", "Foothills", "0118"),
 ];
-
-export const pmById: Record<string, PM> = Object.fromEntries(pms.map((p) => [p.id, p]));

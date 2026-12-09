@@ -7,10 +7,8 @@ export type Cents = number;
 
 /** The demo's fixed "today". Never use `new Date()` for business logic. */
 export const DEMO_TODAY: ISODate = "2026-11-20";
-export const DEMO_YEAR = 2026;
 
 export type JobType = "replace" | "repair";
-export const JOB_TYPES: readonly JobType[] = ["replace", "repair"];
 export const JOB_TYPE_LABELS: Record<JobType, string> = {
   replace: "Replacement",
   repair: "Repair",

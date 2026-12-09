@@ -75,5 +75,3 @@ export const contractors: Contractor[] = [
     since: "2023-08-15",
   },
 ];
-
-export const contractorById: Record<string, Contractor> = Object.fromEntries(contractors.map((c) => [c.id, c]));

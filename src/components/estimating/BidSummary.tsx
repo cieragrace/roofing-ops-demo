@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
-import { lineCents, type Bid, type BidGroup } from "./bid";
+import { lineTotalCents } from "@/lib/selectors";
+import type { Bid, BidGroup } from "./bid";
 
 const GROUPS: BidGroup[] = ["Materials", "Labor", "Other"];
 
@@ -35,7 +36,7 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
                   <td className="py-2 pr-2">{l.description}</td>
                   <td className="tabular px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="block text-ink-soft sm:inline">{l.unit}</span></td>
                   <td className="tabular hidden px-2 py-2 text-right sm:table-cell">{formatMoney(l.unitCents)}</td>
-                  <td className="tabular py-2 pl-2 text-right">{formatMoney(lineCents(l))}</td>
+                  <td className="tabular py-2 pl-2 text-right">{formatMoney(lineTotalCents(l))}</td>
                 </tr>
               ))}
               <tr>
