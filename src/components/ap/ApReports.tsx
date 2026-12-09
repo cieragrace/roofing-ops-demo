@@ -145,7 +145,7 @@ export function ApReports() {
               <span className="hidden sm:inline">Previous</span>
             </Button>
             <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink-soft sm:flex-none">
-              <span className="sr-only sm:not-sr-only">Pay week</span>
+              <span className="sr-only whitespace-nowrap sm:not-sr-only">Pay week</span>
               <select className="min-h-11 w-full min-w-0 rounded-lg border border-blush-deep bg-cream px-2 text-sm text-ink" value={weekStart} onChange={(e) => go({ week: e.target.value })}>
                 {WEEKS.map((w) => (
                   <option key={w} value={w}>{formatDateShort(w)} to {formatDateShort(addDays(w, 6))}{w === DEMO_WEEK ? " (this week)" : ""}</option>

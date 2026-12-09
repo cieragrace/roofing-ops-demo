@@ -31,10 +31,10 @@ const gapColumns: Column<PermitAuditRow>[] = [
       </>
     ),
   },
-  { key: "issue", header: "Gap", cell: (r) => <span title={ISSUE[r.issue].detail} className="font-medium text-wine">{ISSUE[r.issue].label}</span> },
+  { key: "issue", header: "Gap", className: "whitespace-nowrap", cell: (r) => <span title={ISSUE[r.issue].detail} className="font-medium text-wine">{ISSUE[r.issue].label}</span> },
   { key: "muni", header: "Municipality", cell: (r) => r.muniName },
-  { key: "pm", header: "PM", mobile: "hidden", cell: (r) => r.pmName },
-  { key: "stage", header: "Stage", mobile: "hidden", cell: (r) => STAGE_LABELS[r.stage] },
+  { key: "pm", header: "PM", mobile: "hidden", className: "hidden lg:table-cell", cell: (r) => r.pmName },
+  { key: "stage", header: "Stage", mobile: "hidden", className: "hidden lg:table-cell", cell: (r) => STAGE_LABELS[r.stage] },
   { key: "since", header: "Since", align: "right", cell: (r) => `${formatDateShort(r.sinceDate)} · ${formatDays(r.daysOpen)}` },
 ];
 

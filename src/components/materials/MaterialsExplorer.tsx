@@ -18,7 +18,8 @@ const LABEL = "text-xs font-medium uppercase tracking-[0.14em] text-ink-soft";
 const ROW =
   "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 border-b border-blush-deep/70 px-4 py-2.5 last:border-b-0 target:bg-champagne/50 sm:items-center sm:gap-y-1 sm:px-6 sm:py-3.5";
 const PRICE_COLS = "sm:grid-cols-[minmax(0,3fr)_6rem_5rem_7rem_8rem]";
-const STOCK_COLS = "sm:grid-cols-[minmax(0,3fr)_8rem_6rem_6rem_6rem_6rem]";
+// Reorder point and the price-list link join from 1024px, where there is room for them.
+const STOCK_COLS = "sm:grid-cols-[minmax(0,3fr)_6rem_6rem_6rem] lg:grid-cols-[minmax(0,3fr)_8rem_6rem_6rem_6rem_6rem]";
 
 /** Price list and inventory for the one supplier. `?stock=low` limits both lists to low stock. */
 export function MaterialsExplorer() {
@@ -117,7 +118,7 @@ export function MaterialsExplorer() {
       <Card id="inventory" title="Inventory" padding="none" className="scroll-mt-20 overflow-hidden"
         action={lowOnly && <Link href="/materials/#inventory" replace scroll={false} className="text-sm font-medium text-wine hover:underline">Show all stock</Link>}>
         <div className={cn("hidden gap-x-4 border-y border-blush-deep px-6 py-2 text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft sm:grid", STOCK_COLS)}>
-          <span>Item</span><span>Location</span><span className="text-right">On hand</span><span className="text-right">Reorder at</span><span>Status</span><span className="text-right">Price</span>
+          <span>Item</span><span>Location</span><span className="text-right">On hand</span><span className="hidden text-right lg:block">Reorder at</span><span>Status</span><span className="hidden text-right lg:block">Price</span>
         </div>
         {visible.length === 0 && <p className="px-6 py-8 text-center text-sm text-ink-soft">No items match.</p>}
         {visible.map((i) => <InventoryRow key={i.id} item={i} />)}
@@ -141,11 +142,11 @@ function InventoryRow({ item: i }: { item: InventoryItemRow }) {
       <p className={cn("tabular order-1 text-right text-sm sm:order-none", i.low ? "font-semibold text-wine" : "text-ink")}>
         {formatNumber(i.onHand)} {i.unit}
       </p>
-      <p className="tabular hidden text-right text-sm text-ink-soft sm:block">{formatNumber(i.reorderPoint)}</p>
+      <p className="tabular hidden text-right text-sm text-ink-soft lg:block">{formatNumber(i.reorderPoint)}</p>
       <div className="order-3 justify-self-end sm:order-none sm:justify-self-auto">
         <StatusBadge status={i.low ? "low" : "ok"} />
       </div>
-      <p className="hidden text-right text-sm sm:block">
+      <p className="hidden text-right text-sm lg:block">
         <Link href={`/materials/#price-${i.itemId}`} className="font-medium text-wine hover:underline">Price list</Link>
       </p>
     </div>
