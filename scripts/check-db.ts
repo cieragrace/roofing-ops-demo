@@ -75,6 +75,12 @@ async function main() {
   // Constraints hold: a paid invoice must have a paid date.
   assert.throws(() => db.run("UPDATE invoices SET paid_at = NULL WHERE id = $id", { $id: due.id }));
 
+  // Licensing and report additions.
+  assert.equal(q.getInspectionSchedule(db).length, q.getInspectionLog(db).length + q.getJobs(db, { stage: "built" }).length);
+  assert.ok(q.getInspectionSchedule(db, "lakewood").every((r) => r.muniId === "lakewood"));
+  for (const row of q.getPermitAudit(db)) assert.ok(q.getJob(db, row.jobId));
+  assert.equal(q.getPermitCoverage(db).reduce((a, r) => a + r.jobs, 0), jobs.length);
+
   console.log(`db:check passed (${after.count} invoices, ${after.dueCount} due, ${stats.roofs} jobs)`);
   db.close();
 }
