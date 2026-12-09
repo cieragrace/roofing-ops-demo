@@ -44,6 +44,11 @@ async function main() {
   assert.equal(q.getInspectionLog(db).length, municipalities.reduce((a, m) => a + m.inspectionLog.length, 0));
   assert.equal(q.getUsers(db).length, users.length);
 
+  // The PM x stage matrix covers every PM and stage, and its counts add up to the job total.
+  const matrix = q.getPmStageMatrix(db);
+  assert.equal(matrix.length, q.getPms(db).length * q.getStageSummary(db).length);
+  assert.equal(matrix.reduce((a, c) => a + c.count, 0), q.getCompanyStats(db).roofs);
+
   // Mark Paid moves exactly one invoice from due to paid, once.
   const before = q.getInvoiceTotals(db);
   const due = q.getInvoices(db, { status: "due" })[0];
