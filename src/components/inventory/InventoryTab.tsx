@@ -10,6 +10,8 @@ import { getInventory, getInventorySummary } from "@/lib/db/queries";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { INPUT } from "@/components/orders/fields";
+import { Button } from "@/components/ui/Button";
+import { LogMovePanel } from "./LogMovePanel";
 import { RecentMoves } from "./RecentMoves";
 import { StockList } from "./StockList";
 import { StockValue } from "./StockValue";
@@ -41,6 +43,7 @@ export function InventoryTab() {
   const view = params.get("view") === "value" ? "value" : "stock";
   const category = params.get("category") ?? "";
   const [search, setSearch] = useState("");
+  const [panel, setPanel] = useState<"move" | null>(() => (params.get("panel") === "move" ? "move" : null));
 
   const summary = useQuery(getInventorySummary, []);
   const items = useQuery(getInventory, []);
@@ -52,7 +55,7 @@ export function InventoryTab() {
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ block: "center" });
-      el.classList.add(...FLASH);
+      if (id.startsWith("inv-")) el.classList.add(...FLASH);
     }
   }, []);
 
@@ -73,6 +76,11 @@ export function InventoryTab() {
         <StatTile label="Stock value" value={formatMoney(summary.valueCents, { cents: false })} hint="On hand at unit cost" href={href({ view: "value" })} />
         <StatTile label="Unpriced" value={formatNumber(summary.unpriced)} hint="No unit cost yet" href={href({ filter: "unpriced" })} />
       </div>
+
+      <div className="no-print mb-4 flex flex-wrap items-center gap-2">
+        <Button onClick={() => setPanel(panel === "move" ? null : "move")} aria-expanded={panel === "move"}>Log a move</Button>
+      </div>
+      {panel === "move" && <LogMovePanel initialJobId={params.get("job")} onClose={() => setPanel(null)} />}
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-blush-deep">
         <div className="flex gap-6" role="group" aria-label="Inventory view">
