@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { MaterialsExplorer } from "@/components/materials/MaterialsExplorer";
-import { PageHeader } from "@/components/shell/PageHeader";
+import { InventoryHeader } from "@/components/inventory/InventoryHeader";
+import { MaterialCosts } from "@/components/materials/MaterialCosts";
 
-export const metadata: Metadata = { title: "Materials & Pricing" };
+export const metadata: Metadata = { title: "Material Costs | Inventory & Material Costs" };
 
 export default function MaterialsPage() {
   return (
     <>
-      <PageHeader title="Materials & Pricing" subtitle="Summit Supply Co. price list and inventory." />
-      <Suspense fallback={<p className="px-1 text-sm text-ink-soft">Loading materials…</p>}>
-        <MaterialsExplorer />
+      <InventoryHeader tab="costs" subtitle="Summit Supply Co. material costs, linked to what is on the shelf." />
+      <Suspense fallback={<p className="px-1 text-sm text-ink-soft">Loading material costs…</p>}>
+        <MaterialCosts />
       </Suspense>
     </>
   );
