@@ -8,7 +8,7 @@ const BTN = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-
 /** A whole-number quantity with minus and plus buttons. The value is always between `min` and `max`. */
 export function Stepper({ value, onChange, min = 1, max, label, className }: { value: number; onChange: (n: number) => void; min?: number; max: number; label: string; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-1.5", className)} role="group" aria-label={label}>
+    <div className={cn("flex items-center gap-1.5", className)}>
       <button type="button" className={BTN} aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
         {"−"}
       </button>

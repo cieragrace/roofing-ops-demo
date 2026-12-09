@@ -54,7 +54,8 @@ export function InventoryTab() {
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (!id) return;
-    const el = document.getElementById(id);
+    // Row ids appear in both the table and the phone card; use the one that is showing.
+    const el = [...document.querySelectorAll<HTMLElement>(`[id="${CSS.escape(id)}"]`)].find((e) => e.offsetParent !== null) ?? document.getElementById(id);
     if (el) {
       el.scrollIntoView({ block: "center" });
       if (id.startsWith("inv-")) el.classList.add(...FLASH);
