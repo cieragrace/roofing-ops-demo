@@ -4,7 +4,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { STAGES, STAGE_LABELS } from "@/data/types";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { JobOrders } from "@/components/orders/JobOrders";
 import { StatusBadge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import { getJob } from "@/lib/db/queries";
@@ -14,7 +16,7 @@ import { JobInvoices } from "./JobInvoices";
 
 const LINK = "text-wine hover:underline";
 
-/** One job: details, stage timeline and its contractor invoices. */
+/** One job: details, stage timeline, its material orders and its contractor invoices. */
 export function JobDetail({ id }: { id: string }) {
   const job = useQuery((db) => getJob(db, id), [id]);
 
@@ -39,6 +41,7 @@ export function JobDetail({ id }: { id: string }) {
         subtitle={`${job.number} · ${job.address}, ${job.town}, CO`}
         backHref="/jobs/"
         backLabel="Jobs"
+        actions={<ButtonLink href={`/orders/new/?job=${job.id}`}>Smart Order</ButtonLink>}
       />
 
       <div className="grid gap-4 lg:grid-cols-5 lg:gap-6">
@@ -81,6 +84,8 @@ export function JobDetail({ id }: { id: string }) {
           </ol>
         </Card>
       </div>
+
+      <JobOrders jobId={job.id} />
 
       <Card title="Contractor invoices" padding="none" className="mt-4 lg:mt-6">
         <JobInvoices jobId={job.id} />
