@@ -25,6 +25,19 @@ export function periodRange(key: string): { from: ISODate; to: ISODate } {
   return { from: `${DEMO_YEAR}-01-01`, to: DEMO_TODAY };
 }
 
+/**
+ * The same range with real calendar dates, for people to read: a June period ends "2026-06-30",
+ * not the "-31" that `periodRange` uses for text comparison, and never runs past the demo date.
+ * The month length comes from UTC date math on fixed inputs, so it is the same on every machine.
+ */
+export function periodDisplayRange(key: string): { from: ISODate; to: ISODate } {
+  const { from, to } = periodRange(key);
+  const [year, month] = to.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const end = `${to.slice(0, 8)}${String(Math.min(Number(to.slice(8)), lastDay)).padStart(2, "0")}`;
+  return { from, to: end > DEMO_TODAY ? DEMO_TODAY : end };
+}
+
 /** "Year to date", "Q3 2026" or "July 2026". */
 export function periodLabel(key: string): string {
   if ((QUARTERS as readonly string[]).includes(key)) return `${key.toUpperCase()} ${DEMO_YEAR}`;
