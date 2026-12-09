@@ -90,7 +90,7 @@ export function DemoDbProvider({ children }: { children: ReactNode }) {
         <p className="mt-2 text-sm text-ink-soft">
           This demo runs a small database in your browser. Check your connection and try again.
         </p>
-        <p className="mt-2 break-words text-xs text-ink-soft/80">{state.message}</p>
+        <p className="mt-2 break-words text-xs text-ink-soft">{state.message}</p>
         <Button
           className="mt-5"
           onClick={() => {

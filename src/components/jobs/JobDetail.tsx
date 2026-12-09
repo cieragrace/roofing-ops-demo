@@ -69,7 +69,7 @@ export function JobDetail({ id }: { id: string }) {
               const current = i === reached;
               return (
                 <li key={stage} className="grid grid-cols-[1fr_auto_4.5rem] items-baseline gap-x-3 border-b border-blush-deep/70 py-2.5 last:border-b-0">
-                  <span className={date ? (current ? "font-semibold text-wine" : "text-ink") : "text-ink-soft/70"}>
+                  <span className={date ? (current ? "font-semibold text-wine" : "text-ink") : "text-ink-soft"}>
                     {STAGE_LABELS[stage]}
                     {current && <span className="ml-2 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-gold-deep">Current</span>}
                   </span>

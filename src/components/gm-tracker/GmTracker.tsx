@@ -31,7 +31,7 @@ const columns: Column<JobRow>[] = [
 ];
 
 const LIMIT = 12;
-const PICK = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+const PICK = "transition-colors";
 
 export function GmTracker() {
   const [pm, setPm] = useState<string | null>(null);
@@ -129,7 +129,10 @@ export function GmTracker() {
                               <span className="block text-[0.68rem] text-ink-soft">{c?.avgDays == null ? "" : `${Math.round(c.avgDays)}d`}</span>
                             </button>
                           ) : (
-                            <span className="text-ink-soft/50" aria-label="No jobs">·</span>
+                            <span className="text-ink-soft">
+                              <span aria-hidden="true">–</span>
+                              <span className="sr-only">No jobs</span>
+                            </span>
                           )}
                         </td>
                       );

@@ -117,19 +117,19 @@ export function ApReports() {
       )}
 
       <div id="report" className="scroll-mt-20">
-        <div role="tablist" aria-label="Report" className="mb-4 flex gap-6 border-b border-blush-deep">
+        {/* Two views of one page, switched by URL: links with aria-current, not ARIA tabs. */}
+        <nav aria-label="Report" className="mb-4 flex gap-6 border-b border-blush-deep">
           {([["ap", "AP report"], ["payroll", "Payroll due"]] as const).map(([v, label]) => (
             <Link
               key={v}
-              role="tab"
-              aria-selected={view === v}
+              aria-current={view === v ? "page" : undefined}
               href={v === "ap" ? "/ap/#report" : "/ap/?view=payroll#report"}
               className={cn("-mb-px min-h-11 border-b-2 px-1 py-2.5 text-sm font-medium", view === v ? "border-wine text-wine" : "border-transparent text-ink-soft hover:text-wine")}
             >
               {label}
             </Link>
           ))}
-        </div>
+        </nav>
 
         {view === "ap" && (
           <Card title="Aging by contractor" padding="none" className="mb-6">

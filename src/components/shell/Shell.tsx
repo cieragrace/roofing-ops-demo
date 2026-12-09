@@ -49,6 +49,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <a
+        href="#content"
+        className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-cream focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-wine focus:shadow-card"
+      >
+        Skip to content
+      </a>
       <header data-shell-chrome className="sticky top-0 z-30">
         <p className="bg-wine px-4 py-1.5 text-center text-[0.7rem] leading-snug text-blush sm:text-xs">
           Demo data — the live app pulls from a confidential API; everything here is fictional.
@@ -129,7 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </dialog>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
+      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
 
       <footer data-shell-chrome className="border-t border-blush-deep px-4 py-6 text-center text-xs text-ink-soft">
         Built by Ciera Grace Consulting. Demo data only.

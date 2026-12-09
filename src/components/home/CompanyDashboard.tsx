@@ -39,7 +39,7 @@ export function CompanyDashboard() {
   return (
     <section
       aria-labelledby="dashboard-title"
-      className="rounded-2xl bg-linear-to-br from-wine-deep to-wine-night p-4 text-blush shadow-panel sm:p-6 lg:p-8"
+      className="focus-light rounded-2xl bg-linear-to-br from-wine-deep to-wine-night p-4 text-blush shadow-panel sm:p-6 lg:p-8"
     >
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
