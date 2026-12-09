@@ -15,7 +15,9 @@ import {
   inspectionLog,
   inventory,
   invoices,
+  jobMeasurements,
   jobs,
+  materialOrders,
   municipalities,
   permissions,
   pms,
@@ -117,6 +119,18 @@ async function main() {
   insertAll(db, "users", ["id", "name", "email", "role_id", "active", "last_active"],
     users.map((u) => [u.id, u.name, u.email, u.roleId, u.active ? 1 : 0, u.lastActive]));
 
+  insertAll(db, "job_measurements", ["job_id", "pitch", "ridge_lf", "hip_lf", "rakes_lf", "eaves_lf", "valleys_lf", "step_flashing_lf", "pipe_boots", "vents"],
+    jobMeasurements.map((m) => [m.jobId, m.pitch, m.ridgeLf, m.hipLf, m.rakesLf, m.eavesLf, m.valleysLf, m.stepFlashingLf, m.pipeBoots, m.vents]));
+
+  insertAll(db, "material_orders",
+    ["id", "number", "job_id", "customer", "address", "status", "created_on", "delivery", "delivery_date", "instructions", "crew_notes", "notes",
+      "squares", "pitch", "waste_pct", "ridge_lf", "hip_lf", "rakes_lf", "eaves_lf", "valleys_lf", "step_flashing_lf", "tax_bp", "delivery_fee_cents", "seeded"],
+    materialOrders.map((o) => [o.id, o.number, o.jobId, o.customer, o.address, o.status, o.createdOn, o.delivery ? 1 : 0, o.deliveryDate, o.instructions, o.crewNotes, o.notes,
+      o.squares, o.pitch, o.wastePct, o.ridgeLf, o.hipLf, o.rakesLf, o.eavesLf, o.valleysLf, o.stepFlashingLf, o.taxBp, o.deliveryFeeCents, 1]));
+
+  insertAll(db, "material_order_lines", ["order_id", "position", "item_id", "description", "basis", "qty", "unit", "unit_cents", "edited"],
+    materialOrders.flatMap((o) => o.lines.map((l, i) => [o.id, i + 1, l.itemId, l.description, l.basis, l.qty, l.unit, l.unitCents, l.edited ? 1 : 0])));
+
   db.run("COMMIT");
 
   const fkErrors = db.exec("PRAGMA foreign_key_check");
@@ -134,7 +148,8 @@ async function main() {
   const count = (table: string) => db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0];
   console.log(
     `demo.db ${(bytes.length / 1024).toFixed(1)} KB: ${count("jobs")} jobs, ${count("invoices")} invoices, ` +
-      `${count("invoice_lines")} lines, ${count("inspections")} inspections, ${count("price_items")} price items`,
+      `${count("invoice_lines")} lines, ${count("inspections")} inspections, ${count("price_items")} price items, ` +
+      `${count("material_orders")} material orders`,
   );
   db.close();
 }

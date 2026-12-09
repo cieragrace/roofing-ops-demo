@@ -7,13 +7,15 @@
 import { useMemo } from "react";
 import type { PermissionId, RoleId } from "@/data/types";
 import { useDemoDb } from "@/lib/db/DemoDbProvider";
-import { markInvoicePaid, togglePermission } from "@/lib/db/queries";
+import { markInvoicePaid, saveMaterialOrder, togglePermission, type MaterialOrderDraft } from "@/lib/db/queries";
 
 export interface DemoStore {
   /** UPDATE invoices SET status = 'paid', paid_date = <demo today>. No-op if already paid. */
   markInvoicePaid: (id: string) => void;
   /** INSERT or DELETE one role_permissions row. */
   togglePermission: (role: RoleId, permission: PermissionId) => void;
+  /** INSERT one draft material order with its lines. Returns the new order id. */
+  saveMaterialOrder: (draft: MaterialOrderDraft) => string;
 }
 
 export function useDemoStore(): DemoStore {
@@ -22,6 +24,13 @@ export function useDemoStore(): DemoStore {
     () => ({
       markInvoicePaid: (id) => write((db) => markInvoicePaid(db, id)),
       togglePermission: (role, permission) => write((db) => togglePermission(db, role, permission)),
+      saveMaterialOrder: (draft) => {
+        let id = "";
+        write((db) => {
+          id = saveMaterialOrder(db, draft);
+        });
+        return id;
+      },
     }),
     [write],
   );

@@ -242,3 +242,76 @@ CREATE TABLE users (
 ) WITHOUT ROWID;
 
 CREATE INDEX idx_users_role ON users (role_id);
+
+-- ---------------------------------------------------------------- smart orders
+
+-- Roof take-off for a replacement job. A Smart Order starts from these numbers.
+CREATE TABLE job_measurements (
+  job_id           TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,
+  pitch            INTEGER NOT NULL CHECK (pitch BETWEEN 2 AND 14),
+  ridge_lf         REAL NOT NULL CHECK (ridge_lf >= 0),
+  hip_lf           REAL NOT NULL CHECK (hip_lf >= 0),
+  rakes_lf         REAL NOT NULL CHECK (rakes_lf >= 0),
+  eaves_lf         REAL NOT NULL CHECK (eaves_lf >= 0),
+  valleys_lf       REAL NOT NULL CHECK (valleys_lf >= 0),
+  step_flashing_lf REAL NOT NULL CHECK (step_flashing_lf >= 0),
+  pipe_boots       INTEGER NOT NULL CHECK (pipe_boots >= 0),
+  vents            INTEGER NOT NULL CHECK (vents >= 0)
+) WITHOUT ROWID;
+
+-- A supplier material order. job_id is NULL for an order not tied to a job.
+CREATE TABLE material_orders (
+  id                 TEXT PRIMARY KEY,
+  number             TEXT NOT NULL UNIQUE,
+  job_id             TEXT REFERENCES jobs (id),
+  customer           TEXT NOT NULL,
+  address            TEXT NOT NULL,
+  status             TEXT NOT NULL CHECK (status IN ('draft', 'ordered', 'delivered')),
+  created_on         TEXT NOT NULL CHECK (created_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  -- 1 = the supplier delivers to the job, 0 = will call at the yard.
+  delivery           INTEGER NOT NULL CHECK (delivery IN (0, 1)),
+  delivery_date      TEXT NOT NULL CHECK (delivery_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  instructions       TEXT NOT NULL DEFAULT '',
+  crew_notes         TEXT NOT NULL DEFAULT '',
+  notes              TEXT NOT NULL DEFAULT '',
+  squares            REAL NOT NULL CHECK (squares >= 0),
+  pitch              INTEGER NOT NULL CHECK (pitch BETWEEN 2 AND 14),
+  waste_pct          REAL NOT NULL CHECK (waste_pct BETWEEN 0 AND 30),
+  ridge_lf           REAL NOT NULL DEFAULT 0 CHECK (ridge_lf >= 0),
+  hip_lf             REAL NOT NULL DEFAULT 0 CHECK (hip_lf >= 0),
+  rakes_lf           REAL NOT NULL DEFAULT 0 CHECK (rakes_lf >= 0),
+  eaves_lf           REAL NOT NULL DEFAULT 0 CHECK (eaves_lf >= 0),
+  valleys_lf         REAL NOT NULL DEFAULT 0 CHECK (valleys_lf >= 0),
+  step_flashing_lf   REAL NOT NULL DEFAULT 0 CHECK (step_flashing_lf >= 0),
+  -- Sales tax in basis points (750 = 7.5%).
+  tax_bp             INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 1500),
+  delivery_fee_cents INTEGER NOT NULL CHECK (delivery_fee_cents >= 0),
+  -- 1 for the sample orders in the seed, 0 for orders saved in the session.
+  seeded             INTEGER NOT NULL DEFAULT 0 CHECK (seeded IN (0, 1)),
+  CHECK (delivery_date >= created_on),
+  -- Will-call orders carry no delivery fee.
+  CHECK (delivery = 1 OR delivery_fee_cents = 0)
+) WITHOUT ROWID;
+
+CREATE INDEX idx_material_orders_job ON material_orders (job_id);
+
+CREATE TABLE material_order_lines (
+  order_id    TEXT NOT NULL REFERENCES material_orders (id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL CHECK (position >= 1),
+  item_id     TEXT NOT NULL REFERENCES price_items (id),
+  description TEXT NOT NULL,
+  -- How the quantity was worked out, shown beside the line.
+  basis       TEXT NOT NULL,
+  qty         INTEGER NOT NULL CHECK (qty > 0),
+  unit        TEXT NOT NULL,
+  unit_cents  INTEGER NOT NULL CHECK (unit_cents >= 0),
+  -- 1 when the quantity was typed over the calculated one.
+  edited      INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0, 1)),
+  PRIMARY KEY (order_id, position)
+) WITHOUT ROWID;
+
+-- Materials subtotal per order in cents. Tax and delivery are added in the query layer.
+CREATE VIEW material_order_totals AS
+SELECT order_id, COUNT(*) AS line_count, SUM(qty * unit_cents) AS materials_cents
+FROM material_order_lines
+GROUP BY order_id;

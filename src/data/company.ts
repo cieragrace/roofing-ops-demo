@@ -12,4 +12,8 @@ export const SUPPLIER = {
   name: "Summit Supply Co.",
   note: "Fictional supplier. Prices are illustrative only.",
   priceListDate: "2026-10-01",
+  address: "4100 Quarry Road",
+  cityLine: "Golden, CO",
+  phone: "(303) 555-0142",
+  email: "orders@summitsupply.example",
 } as const;
