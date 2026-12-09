@@ -114,3 +114,36 @@ dialog.confirm-dialog::backdrop {
     margin: 0.6in;
   }
 }
+
+/* print: production */
+/* Bars and legend swatches are backgrounds, which browsers drop on paper unless told to keep them.
+   Tables give up their screen-only side scroll and no-wrap cells so every column fits the page. */
+@media print {
+  .production-chart,
+  .production-chart * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .production-print .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .production-print table {
+    min-width: 0 !important;
+    table-layout: auto;
+  }
+  .production-print th,
+  .production-print td {
+    white-space: normal !important;
+  }
+  .production-print th:not(:first-child),
+  .production-print td:not(:first-child) {
+    padding-left: 0.4rem !important;
+  }
+  .production-print th:not(:last-child),
+  .production-print td:not(:last-child) {
+    padding-right: 0.4rem !important;
+  }
+  .production-print td.tabular {
+    white-space: nowrap !important;
+  }
+}

@@ -18,7 +18,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 
 | Path | What |
 |---|---|
-| `db/schema.sql` | SQLite schema (tables, FKs, CHECKs, indexes, `invoice_totals` view) |
+| `db/schema.sql` | SQLite schema (tables, FKs, CHECKs, indexes, the stock trigger, the `invoice_totals` and `material_order_totals` views) |
 | `scripts/build-db.ts` | Builds `public/demo.db` from schema + `src/data` (gitignored artifact) |
 | `scripts/check-db.ts` | Query-layer smoke test |
 | `src/data/*.ts` | Fictional seed data + all shared types (`types.ts`). Source of truth for the db |
@@ -30,7 +30,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 | `src/lib/sections.ts` | The 10 sections (home tiles + menu) |
 | `src/lib/inventory.ts` | Reorder rule (`suggestedOrderQty`), line cost and move sign. Pure, shared by the query layer, the sheet and `check-db` |
 | `src/lib/smart-order.ts` | Smart Order quantity rules and totals. Pure functions, shared by the form, the seed and `check-db` |
-| `src/lib/periods.ts` | Report periods: `ytd`, `q1` to `q4`, `YYYY-MM` -> date range and label |
+| `src/lib/periods.ts` | Report periods: `ytd`, `q1` to `q4`, `YYYY-MM` -> date range and label. `periodRange` is for SQL (month ends as day 31); `periodDisplayRange` gives real calendar dates for print |
 | `src/components/shell/*` | `Shell` (banner, top bar, menu), `PageHeader`, `Logo`, `SectionIcon` |
 | `src/components/ui/*` | UI kit (below) |
 | `src/components/home/*`, `src/components/jobs/*`, `src/app/jobs/*` | Dashboard and Jobs (foundation-owned) |
@@ -65,7 +65,7 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `invoice_lines` | (invoice_id, position), description, qty, unit, unit_cents | |
 | `invoice_totals` (view) | invoice_id, total_cents | use this for every total |
 | `price_items` | id, sku, name, category, unit, price_cents, coverage, units_per_square | Summit Supply Co. |
-| `inventory` | item_id, opening_on_hand, on_hand, reorder_point, location, last_counted, unit_cost_cents (NULL = unpriced), do_not_reorder | Shelved items only; special-order items have no row. `on_hand` is maintained by a trigger: opening plus the signed move lines |
+| `inventory` | item_id, opening_on_hand, on_hand, reorder_point, location, last_counted, unit_cost_cents (average cost paid; NULL = no cost history), do_not_reorder | Shelved items only; special-order items have no row. `on_hand` is maintained by a trigger: opening plus the signed move lines |
 | `inventory_moves` | id (`8001`..), type (`pull` / `return` / `adjustment` / `receive`), moved_on, job_id, order_id, note | CHECK: pull and return need a job, the others none; `order_id` only on a receive. Unique index: one receive per order |
 | `inventory_move_lines` | (move_id, item_id), qty, counted_qty | qty positive, except an adjustment (signed, never 0; `counted_qty` is the count). Trigger `trg_move_line_stock` changes `inventory.on_hand` (and `last_counted` for an adjustment) on insert |
 | `municipalities` | id, name, county, code_edition, reroof_permit_required, permit_fee_cents, permit_turnaround_days, permit_portal | CHECK: no permit means no permit fee |
@@ -129,7 +129,8 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getMaterialOrders(db, { jobId? })`, `getMaterialOrder(db, id)` | `MaterialOrderRow` (MaterialOrder + `lines`, `jobNumber`, `lineCount`, `seeded`, `materialsCents`, `taxCents`, `deliveryCents`, `totalCents`), newest first |
 | `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
 | `saveMaterialOrder(db, draft)` | write: INSERT one draft order and its lines in a transaction; returns the new id (`7005`..) |
-| `logInventoryMove(db, { type: "pull" \| "return", jobId, movedOn?, note?, lines })` | write: one move with its lines in a transaction; duplicate items are added together; a pull above stock on hand throws and writes nothing. Returns the move id |
+| `getJobNetPulled(db, jobId)` | `{ itemId, qty }[]`: what the job has pulled and not yet returned, the most it can return |
+| `logInventoryMove(db, { type: "pull" \| "return", jobId, movedOn?, note?, lines })` | write: one move with its lines in a transaction; duplicate items are added together; a pull above stock on hand, or a return above what the job has pulled and not returned, throws and writes nothing. Returns the move id |
 | `recordCount(db, { itemId, counted })` | write: an `adjustment` move for counted minus on hand. Throws when the count matches |
 | `receiveMaterialOrder(db, orderId)` | write: marks the order delivered and inserts a `receive` move for its stocked lines. Idempotent (a delivered order is left alone). Returns `{ moveId, alreadyReceived, received, skipped }` |
 | `togglePermission(db, roleId, permissionId)` | write: INSERT or DELETE one `role_permissions` row |
@@ -195,7 +196,9 @@ Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app
 `buildSmartOrder(input, prices, overrides)` returns the lines (each with `autoQty`, `qty`, `basis`,
 `edited`, an optional `flag`), the totals, the waste percent and `steep`. Constants are in
 `SMART_ORDER_RULES`. `orderTotals(lines, taxBp, deliveryFeeCents)` is the only place tax is
-rounded; the form, the seed and the query layer all call it. `MaterialOrderPaper` renders the
+rounded; the form, the seed and the query layer all call it. `percentLabel(pct)` prints a rate with up to
+two decimals ("7.25%"). The Estimating replacement bid uses `orderSquaresFor` and `bundlesForSquares` too, so a
+bid and an order for the same roof ask for the same bundles. `MaterialOrderPaper` renders the
 printed form from a saved row or from an unsaved preview. Add a rule in the pure module first, then
 assert it in `scripts/check-db.ts`.
 

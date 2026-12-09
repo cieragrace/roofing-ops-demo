@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Database } from "sql.js";
 import { Field, SelectField } from "@/components/estimating/fields";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -14,7 +14,7 @@ import { DEMO_TODAY, JOB_TYPE_LABELS, type JobType } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { useDemoDb, useQuery } from "@/lib/db/DemoDbProvider";
 import { getJob, getJobMeasurements, getJobs, getPriceList, type MaterialOrderDraft } from "@/lib/db/queries";
-import { addDays, formatMoney, formatNumber } from "@/lib/format";
+import { addDays, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { orderHref } from "@/lib/selectors";
 import {
   buildSmartOrder,
@@ -111,6 +111,12 @@ function stateFor(db: Database, jobId: string | null): FormState {
 
 const PITCHES = Array.from({ length: MAX_PITCH - MIN_PITCH + 1 }, (_, i) => MIN_PITCH + i);
 const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** The last day an order can be dated for. */
+const LAST_DELIVERY_DATE = addDays(DEMO_TODAY, 180);
+/** Space kept under the order card when it is sized to the window, in px. */
+const CARD_GAP = 16;
+/** The order lines never shrink below this, however short the window, in px. */
+const MIN_LINES_HEIGHT = 160;
 
 function Readout({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -158,7 +164,16 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
       return { ...s, overrides };
     });
 
-  const deliveryDate = isIsoDate(state.deliveryDate) && state.deliveryDate >= DEMO_TODAY ? state.deliveryDate : DEMO_TODAY;
+  // A cleared, past or too-distant date blocks saving; it is never swapped for another date behind the user's back.
+  const dateWord = input.delivery ? "delivery" : "pickup";
+  const dateProblem = !isIsoDate(state.deliveryDate)
+    ? `Enter a ${dateWord} date.`
+    : state.deliveryDate < DEMO_TODAY
+      ? `The ${dateWord} date cannot be before today, ${formatDate(DEMO_TODAY)}.`
+      : state.deliveryDate > LAST_DELIVERY_DATE
+        ? `The ${dateWord} date cannot be after ${formatDate(LAST_DELIVERY_DATE)}.`
+        : null;
+  const deliveryDate = dateProblem ? DEMO_TODAY : state.deliveryDate;
   const lines = toOrderLines(order.lines);
   const draft: MaterialOrderDraft = {
     jobId: state.jobId || null,
@@ -186,7 +201,45 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
     ? "Enter the roof size or a quantity to start the order."
     : input.delivery && !state.address.trim()
       ? "Add the ship-to address, or switch to will call."
-      : null;
+      : dateProblem;
+
+  // On desktop the order card is sized to the window: the lines scroll inside it and the totals and
+  // buttons stay in view. The room for the lines is measured from where the card sits right now
+  // (lower on first load, higher once it sticks), then cut back to a whole row so none is sliced.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const box = linesRef.current;
+    if (!panel || !box) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    let frame = 0;
+    const fit = () => {
+      frame = 0;
+      if (!desktop.matches) {
+        box.style.maxHeight = "";
+        return;
+      }
+      const rest = panel.getBoundingClientRect().height - box.getBoundingClientRect().height;
+      const room = Math.max(MIN_LINES_HEIGHT, window.innerHeight - panel.getBoundingClientRect().top - CARD_GAP - rest);
+      const top = box.getBoundingClientRect().top - box.scrollTop;
+      const ends = [...box.querySelectorAll("tr")].map((r) => r.getBoundingClientRect().bottom - top);
+      const all = ends.at(-1) ?? 0;
+      const whole = ends.filter((e) => e <= room).at(-1);
+      box.style.maxHeight = all <= room ? "" : `${whole ?? room}px`;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(fit);
+    };
+    fit();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [order, printing, blocker, error]);
 
   const save = () => {
     if (blocker || saving) return;
@@ -344,7 +397,22 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
           <Card title="Delivery and notes">
             <div className="space-y-4">
               <Field label={input.delivery ? "Delivery date" : "Pickup date"}>
-                {(id) => <input id={id} type="date" className={cn(INPUT, "tabular")} min={DEMO_TODAY} max={addDays(DEMO_TODAY, 180)} value={state.deliveryDate} onChange={(e) => patch({ deliveryDate: e.target.value })} />}
+                {(id) => (
+                  <>
+                    <input
+                      id={id}
+                      type="date"
+                      className={cn(INPUT, "tabular")}
+                      min={DEMO_TODAY}
+                      max={LAST_DELIVERY_DATE}
+                      value={state.deliveryDate}
+                      aria-invalid={dateProblem ? true : undefined}
+                      aria-describedby={dateProblem ? `${id}-problem` : undefined}
+                      onChange={(e) => patch({ deliveryDate: e.target.value })}
+                    />
+                    {dateProblem && <p id={`${id}-problem`} className="mt-1 text-xs text-wine" data-testid="date-problem">{dateProblem}</p>}
+                  </>
+                )}
               </Field>
               <TextAreaField
                 label="Delivery instructions"
@@ -365,12 +433,13 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
         </div>
 
         <div className="min-w-0 lg:col-span-3">
-          {/* On desktop the card fits the window: the lines scroll, the totals and buttons stay in view. */}
-          <Card title="Material order" className="lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col">
+          {/* On desktop the card fits the window (see the layout effect): the lines scroll, the totals and buttons stay in view. */}
+          <div ref={panelRef} className="lg:sticky lg:top-20">
+          <Card title="Material order">
             <p className="-mt-2 mb-2 text-sm text-ink-soft">
               {job ? `${job.number} · ${job.customer}` : "Stock order"} · {formatNumber(input.squares, input.squares % 1 ? 1 : 0)} sq at {input.pitch}/12 · {SUPPLIER.name}
             </p>
-            <div className="lg:min-h-40 lg:flex-1 lg:overflow-y-auto lg:pr-2">
+            <div ref={linesRef} className="lg:overflow-y-auto lg:pr-2">
               <OrderLinesTable order={order} onQty={setQty} />
             </div>
             {lines.length > 0 && (
@@ -382,12 +451,13 @@ export function SmartOrderForm({ initialJobId }: { initialJobId: string | null }
               <p role="status" className={cn("mr-auto text-sm", error ? "text-wine" : "text-ink-soft")}>
                 {error ?? blocker ?? "Saving keeps the order for this session."}
               </p>
-              <Button variant="secondary" onClick={() => { setPrinting(true); window.scrollTo({ top: 0 }); }} disabled={!lines.length}>
+              <Button variant="secondary" onClick={() => { setPrinting(true); window.scrollTo({ top: 0 }); }} disabled={!lines.length || !!dateProblem}>
                 Print order form
               </Button>
               <Button onClick={save} disabled={!!blocker || saving}>Save order</Button>
             </div>
           </Card>
+          </div>
         </div>
       </div>
 

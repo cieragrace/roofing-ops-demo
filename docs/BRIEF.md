@@ -65,8 +65,10 @@ Ciera Grace Consulting — no roofing company name.
 ## Layout
 - **Top bar** (every page): ☰ button (left) opens a slide-in sidebar menu (hidden by default on ALL
   sizes, closes on route change / Esc / backdrop click, focus-trapped), CG logo, title.
-- **Demo banner** pinned at very top, slim, wine bg / blush text:
-  "Demo data — the live app pulls from a confidential API; everything here is fictional."
+- **Demo banner** pinned at very top, slim, wine bg / blush text, one line that rotates through:
+  "Demo site · All data is fictional", "A partial version of an app built for a roofing company",
+  "Real company data stays private, so this uses sample data" and
+  "Click anything · Refresh anytime to reset the demo".
 - **Home `/`**: (1) **Company dashboard** light cream panel: grouped bar chart per PM —
   Replace (wine) vs Repair (gold), value labels on bars, legend; below it 4 stat tiles:
   total roofs + PM count, total squares, Replace↔Repair split bar, repair count. Every bar/tile

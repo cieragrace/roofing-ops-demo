@@ -8,7 +8,7 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Dot } from "./ui";
 
-/** Stock grouped by category: on hand, reorder point, unit cost and value. Rows carry `#inv-<itemId>` anchors. */
+/** Stock grouped by category: on hand, reorder point, average cost paid and value. Rows carry `#inv-<itemId>` anchors. */
 export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCount: (item: InventoryItemRow) => void }) {
   const columns: Column<InventoryItemRow>[] = [
     {
@@ -32,12 +32,12 @@ export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCou
     { key: "reorder", header: "Reorder at", align: "right", className: "sm:w-[14%] lg:w-[11%]", mobile: "meta", mobileLabel: "Reorder at", cell: (i) => formatNumber(i.reorderPoint) },
     {
       key: "cost",
-      header: "Unit cost",
+      header: "Avg cost",
       align: "right",
       className: "sm:w-[14%] lg:w-[11%]",
       mobile: "meta",
       mobileLabel: false,
-      cell: (i) => (i.unitCostCents === null ? <Dot tone="gold">Not priced</Dot> : formatMoney(i.unitCostCents)),
+      cell: (i) => (i.unitCostCents === null ? <Dot tone="gold">No cost history</Dot> : formatMoney(i.unitCostCents)),
     },
     { key: "value", header: "Value", align: "right", className: "sm:w-[17%] sm:pr-6 lg:w-[13%] lg:pr-3", mobile: "trailing", mobileLabel: false, cell: (i) => (i.unpriced ? <span className="text-ink-soft">{"–"}</span> : formatMoney(i.valueCents)) },
     {

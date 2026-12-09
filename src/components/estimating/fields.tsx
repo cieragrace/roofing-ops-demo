@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { perUnitLabel } from "./bid";
 
 const INPUT =
   "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-blush-deep bg-white px-3 text-ink tabular placeholder:text-ink-soft focus:border-wine";
@@ -88,7 +89,7 @@ export function Stepper({
     <div className="flex items-center justify-between gap-3 border-b border-blush-deep/70 py-2.5 last:border-b-0">
       <div className="min-w-0">
         <label htmlFor={id} className="block text-sm font-medium text-ink">{label}</label>
-        <p className="text-xs text-ink-soft">{price ? `${price} per ${unit}` : unit}</p>
+        <p className="text-xs text-ink-soft">{price ? perUnitLabel(price, unit) : unit}</p>
       </div>
       <div className="flex items-center gap-1.5">
         <button type="button" className={btn} aria-label={`Decrease ${label}`} disabled={value <= 0} onClick={() => set(value - step)}>−</button>
