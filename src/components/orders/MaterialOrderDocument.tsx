@@ -5,6 +5,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import { getMaterialOrder } from "@/lib/db/queries";
 import { MaterialOrderPaper } from "./MaterialOrderPaper";
+import { ReceiveIntoStock } from "./ReceiveIntoStock";
 
 const LINK = "inline-flex min-h-8 items-center text-wine hover:underline";
 
@@ -52,6 +53,7 @@ export function MaterialOrderDocument({ id }: { id: string }) {
           Saved as {order.number}. It stays in the orders list until this tab is refreshed.
         </p>
       )}
+      <ReceiveIntoStock order={order} />
       <MaterialOrderPaper order={order} />
       <div className="no-print mt-4 text-center">
         <ButtonLink href="/orders/" variant="secondary" size="sm">Back to orders</ButtonLink>
