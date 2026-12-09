@@ -30,11 +30,13 @@ const columns: Column<JobRow>[] = [
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
 
-const PICK = "text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+const LIMIT = 12;
+const PICK = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export function GmTracker() {
   const [pm, setPm] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const pms = useQuery(getPms, []);
@@ -49,6 +51,7 @@ export function GmTracker() {
   const pick = (nextPm: string | null, nextStage: Stage | null) => {
     setPm(nextPm);
     setStage(nextStage);
+    setShowAll(false);
     requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
@@ -70,7 +73,7 @@ export function GmTracker() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => pick(pm, active ? null : s.stage)}
-                  className={cn(PICK, "block h-full w-full rounded-lg border p-3 hover:border-rose", active ? "border-wine bg-blush" : "border-blush-deep bg-cream")}
+                  className={cn(PICK, "block h-full w-full rounded-lg text-left border p-3 hover:border-rose", active ? "border-wine bg-blush" : "border-blush-deep bg-cream")}
                 >
                   <span className="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-gold-deep">{idx + 1}. {s.label}</span>
                   <span className="tabular mt-1 block font-serif text-3xl font-semibold leading-none text-wine">{s.count}</span>
@@ -104,7 +107,7 @@ export function GmTracker() {
                 return (
                   <tr key={p.id} className="border-b border-blush-deep/70 last:border-b-0">
                     <th scope="row" className="sticky left-0 z-10 bg-cream px-4 py-1.5 text-left font-medium sm:px-6">
-                      <button type="button" onClick={() => pick(pm === p.id && !stage ? null : p.id, null)} className={cn(PICK, "min-h-9 whitespace-nowrap text-wine hover:underline", pm === p.id && "font-semibold")}>
+                      <button type="button" onClick={() => pick(pm === p.id && !stage ? null : p.id, null)} className={cn(PICK, "min-h-9 whitespace-nowrap text-left text-wine hover:underline", pm === p.id && "font-semibold")}>
                         {p.name}
                       </button>
                     </th>
@@ -123,7 +126,7 @@ export function GmTracker() {
                               className={cn(PICK, "tabular min-h-11 w-full min-w-11 rounded px-2 py-1 text-center hover:bg-blush", active && "bg-blush font-semibold text-wine")}
                             >
                               <span className="block text-base text-ink">{n}</span>
-                              <span className="block text-[0.68rem] text-ink-soft">{c?.avgDays == null ? "" : formatDays(c.avgDays)}</span>
+                              <span className="block text-[0.68rem] text-ink-soft">{c?.avgDays == null ? "" : `${Math.round(c.avgDays)}d`}</span>
                             </button>
                           ) : (
                             <span className="text-ink-soft/50" aria-label="No jobs">·</span>
@@ -148,14 +151,21 @@ export function GmTracker() {
           action={
             <span className="flex gap-4 text-sm font-medium">
               {(pm || stage) && (
-                <button type="button" onClick={() => { setPm(null); setStage(null); }} className="text-wine hover:underline">Clear</button>
+                <button type="button" onClick={() => { setPm(null); setStage(null); setShowAll(false); }} className="text-wine hover:underline">Clear</button>
               )}
               <Link href={jobsHref({ pm, stage })} className="text-wine hover:underline">Open in Jobs</Link>
             </span>
           }
         >
           <p className="mb-2 px-4 text-sm text-ink-soft sm:px-6" aria-live="polite">{formatNumber(jobs.length)} {jobs.length === 1 ? "job" : "jobs"}</p>
-          <DataTable caption="Jobs for the selected stage and project manager" columns={columns} rows={jobs} rowKey={(j) => j.id} rowHref={(j) => `/jobs/${j.id}/`} empty="No jobs in this selection." className="pb-1" />
+          <DataTable caption="Jobs for the selected stage and project manager" columns={columns} rows={showAll ? jobs : jobs.slice(0, LIMIT)} rowKey={(j) => j.id} rowHref={(j) => `/jobs/${j.id}/`} empty="No jobs in this selection." className="pb-1" />
+          {jobs.length > LIMIT && !showAll && (
+            <div className="border-t border-blush-deep/70 px-4 py-3 text-center sm:px-6">
+              <button type="button" onClick={() => setShowAll(true)} className="min-h-9 text-sm font-medium text-wine hover:underline">
+                Show all {jobs.length} jobs
+              </button>
+            </div>
+          )}
         </Card>
       </div>
     </>
