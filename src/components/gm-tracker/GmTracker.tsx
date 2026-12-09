@@ -23,10 +23,10 @@ const columns: Column<JobRow>[] = [
       </>
     ),
   },
-  { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
-  { key: "pm", header: "PM", cell: (j) => j.pmName },
-  { key: "type", header: "Type", cell: (j) => <StatusBadge status={j.type} /> },
   { key: "stage", header: "Stage", cell: (j) => STAGE_LABELS[j.stage] },
+  { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
+  { key: "pm", header: "PM", mobile: "hidden", cell: (j) => j.pmName },
+  { key: "type", header: "Type", mobile: "aside", cell: (j) => <StatusBadge status={j.type} /> },
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
 

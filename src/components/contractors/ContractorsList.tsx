@@ -13,11 +13,13 @@ const columns: Column<ContractorSummary>[] = [
   { key: "name", header: "Contractor", primary: true, cell: (c) => c.name },
   { key: "trade", header: "Trade", cell: (c) => c.trade },
   { key: "count", header: "Invoices", align: "right", cell: (c) => formatNumber(c.count) },
-  { key: "paid", header: "Paid this year", align: "right", cell: (c) => formatMoney(c.paidCents, { cents: false }) },
+  { key: "paid", header: "Paid this year", align: "right", mobile: "hidden", cell: (c) => formatMoney(c.paidCents, { cents: false }) },
   {
     key: "due",
     header: "Due now",
     align: "right",
+    mobile: "trailing",
+    mobileLabel: true,
     cell: (c) => (
       <span className={c.dueCents > 0 ? "font-medium text-wine" : "text-ink-soft"}>{formatMoney(c.dueCents, { cents: false })}</span>
     ),

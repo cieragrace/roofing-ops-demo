@@ -23,11 +23,20 @@ const columns: Column<JobRow>[] = [
       </>
     ),
   },
+  {
+    key: "stage",
+    header: "Stage",
+    cell: (j) => (
+      <>
+        {STAGE_LABELS[j.stage]}
+        <span className="hidden sm:inline"> · {formatDateShort(j.stageDates[j.stage])}</span>
+      </>
+    ),
+  },
   { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
-  { key: "pm", header: "PM", cell: (j) => j.pmName },
-  { key: "type", header: "Type", cell: (j) => <StatusBadge status={j.type} /> },
-  { key: "stage", header: "Stage", cell: (j) => `${STAGE_LABELS[j.stage]} · ${formatDateShort(j.stageDates[j.stage])}` },
-  { key: "squares", header: "Squares", align: "right", cell: (j) => formatNumber(j.squares) },
+  { key: "pm", header: "PM", mobile: "hidden", cell: (j) => j.pmName },
+  { key: "type", header: "Type", mobile: "aside", cell: (j) => <StatusBadge status={j.type} /> },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (j) => formatNumber(j.squares) },
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
 

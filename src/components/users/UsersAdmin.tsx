@@ -68,11 +68,12 @@ export function UsersAdmin() {
         </button>
       ),
     },
-    { key: "email", header: "Email", hideOnMobile: true, cell: (u) => <span className="text-ink-soft">{u.email}</span> },
+    { key: "email", header: "Email", mobile: "hidden", cell: (u) => <span className="text-ink-soft">{u.email}</span> },
     { key: "role", header: "Role", cell: (u) => u.roleName },
     {
       key: "status",
       header: "Status",
+      mobile: "trailing",
       cell: (u) => (
         <span className={cn("inline-flex items-center gap-2 text-sm font-medium", u.active ? "text-sage" : "text-ink-soft")}>
           <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", u.active ? "bg-sage" : "bg-ink-soft/50")} />

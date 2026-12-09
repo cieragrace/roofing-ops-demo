@@ -54,6 +54,7 @@ export function MunicipalityDetail({ id }: { id: string }) {
     {
       key: "job",
       header: "Job address",
+      mobile: "title",
       cell: (r) => (
         <Link href={`/jobs/${r.jobId}/`} className="relative z-10 text-wine hover:underline">
           {r.jobAddress} <span className="text-ink-soft">({r.jobNumber})</span>
@@ -61,7 +62,7 @@ export function MunicipalityDetail({ id }: { id: string }) {
       ),
     },
     { key: "type", header: "Type", cell: (r) => TYPE_LABEL[r.type] },
-    { key: "result", header: "Result", cell: (r) => <ResultBadge result={r.result} /> },
+    { key: "result", header: "Result", mobile: "trailing", cell: (r) => <ResultBadge result={r.result} /> },
     { key: "inspector", header: "Inspector", cell: (r) => inspectorFor(r, index) },
   ];
 
