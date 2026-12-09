@@ -29,7 +29,8 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
           return (
             <tbody key={g}>
               <tr>
-                <th colSpan={4} scope="colgroup" className="pb-1 pt-4 text-left font-serif text-lg font-semibold text-wine">{g}</th>
+                <th colSpan={3} scope="colgroup" className="pb-1 pt-4 text-left font-serif text-lg font-semibold text-wine">{g}</th>
+                <td className="hidden sm:table-cell" />
               </tr>
               {rows.map((l) => (
                 <tr key={l.id} className="border-b border-blush-deep/70 align-top">
@@ -40,7 +41,8 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
                 </tr>
               ))}
               <tr>
-                <td colSpan={3} className="py-2 pr-2 text-right text-ink-soft">{g} subtotal</td>
+                <td colSpan={2} className="py-2 pr-2 text-right text-ink-soft">{g} subtotal</td>
+                <td className="hidden sm:table-cell" />
                 <td className="tabular py-2 pl-2 text-right font-medium">{formatMoney(subtotals[g])}</td>
               </tr>
             </tbody>
