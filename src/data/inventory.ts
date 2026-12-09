@@ -47,7 +47,7 @@ const PLANS: MovePlan[] = [
   { daysAgo: 20, type: "receive", orderId: "7001", note: "Order MO-7001 delivered", lines: [] },
   { daysAgo: 18, type: "receive", note: "Weekly supplier delivery", lines: [["sealant", 24], ["coil-nails", 12], ["cap-nails", 8], ["drip-edge", 40]] },
   { daysAgo: 17, type: "pull", jobId: "1043", lines: [["drip-edge", 24], ["step-flashing", 3], ["pipe-boot", 4], ["sealant", 6], ["touch-up-paint", 2]] },
-  { daysAgo: 15, type: "pull", jobId: "1046", lines: [["step-flashing", 2], ["box-vent", 3], ["cap-nails", 2]] },
+  { daysAgo: 15, type: "pull", jobId: "1046", lines: [["step-flashing", 2], ["box-vent", 3], ["cap-nails", 2], ["coil-nails", 2]] },
   { daysAgo: 14, type: "return", jobId: "1043", note: "Leftover from the build", lines: [["sealant", 2], ["drip-edge", 3]] },
   { daysAgo: 11, type: "adjustment", note: "Shelf count", lines: [["sealant", -3], ["touch-up-paint", 2]] },
   { daysAgo: 10, type: "pull", jobId: "1048", lines: [["ridge-vent", 4], ["coil-nails", 2], ["starter-strip", 3]] },

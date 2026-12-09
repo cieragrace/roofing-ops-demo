@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DEMO_TODAY } from "@/data/types";
 import { useQuery } from "@/lib/db/DemoDbProvider";
-import { getInventory, getJobs, type InventoryItemRow } from "@/lib/db/queries";
+import { getInventory, getJobNetPulled, getJobs, type InventoryItemRow } from "@/lib/db/queries";
 import { useDemoStore } from "@/store/demo-store";
 import { Picker } from "./Picker";
 import { Stepper } from "./Stepper";
@@ -17,7 +17,6 @@ type Direction = "pull" | "return";
 interface Line { itemId: string; qty: number }
 interface Done { type: Direction; jobId: string; jobNumber: string; items: number; units: number }
 
-const MAX_RETURN = 999;
 const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Log a pull (warehouse to job) or a return (job to warehouse): job, items with quantities, date. */
@@ -37,10 +36,17 @@ export function LogMovePanel({ initialJobId, onClose }: { initialJobId: string |
   const [done, setDone] = useState<Done | null>(null);
 
   const job = jobs.find((j) => j.id === jobId);
-  const maxFor = (i: InventoryItemRow | undefined) => (direction === "pull" ? (i?.onHand ?? 0) : MAX_RETURN);
-  const over = lines.filter((l) => direction === "pull" && l.qty > (byId.get(l.itemId)?.onHand ?? 0));
-  const problem =
-    !job ? "Choose a job." : lines.length === 0 ? "Add at least one item." : over.length ? "A quantity is more than the stock on hand." : !isIsoDate(date) ? "Enter a date." : date > DEMO_TODAY ? "The date cannot be in the future." : null;
+  // What the chosen job has pulled and not yet returned: the most it can send back, per item.
+  const pulled = useQuery((db) => new Map((jobId ? getJobNetPulled(db, jobId) : []).map((r) => [r.itemId, r.qty])), [jobId]);
+  const maxFor = (i: InventoryItemRow | undefined) => (direction === "pull" ? (i?.onHand ?? 0) : i ? (pulled.get(i.itemId) ?? 0) : 0);
+  const over = lines.filter((l) => l.qty > maxFor(byId.get(l.itemId)));
+  const problem = !job
+    ? "Choose a job."
+    : lines.length === 0
+      ? "Add at least one item."
+      : over.length
+        ? direction === "pull" ? "A quantity is more than the stock on hand." : "A quantity is more than this job has left to return."
+        : !isIsoDate(date) ? "Enter a date." : date > DEMO_TODAY ? "The date cannot be in the future." : null;
 
   const addItem = (item: InventoryItemRow) => {
     setDone(null);
@@ -61,7 +67,7 @@ export function LogMovePanel({ initialJobId, onClose }: { initialJobId: string |
     }
   };
 
-  const available = items.filter((i) => direction === "return" || i.onHand > 0);
+  const available = items.filter((i) => maxFor(i) > 0);
 
   return (
     <Card id="log-move" title="Log a move" className="mb-6 scroll-mt-20" action={<Button variant="secondary" size="sm" onClick={onClose}>Close</Button>}>
@@ -122,23 +128,29 @@ export function LogMovePanel({ initialJobId, onClose }: { initialJobId: string |
               </>
             )}
             onPick={addItem}
-            hint={direction === "pull" ? "Only items with stock are listed." : undefined}
+            hint={direction === "pull" ? "Only items with stock are listed." : job ? "Only items this job has pulled and not yet returned are listed." : "Choose a job to see what it can return."}
           />
           {lines.length > 0 && (
             <ul className="mt-3 divide-y divide-blush-deep/70 rounded-lg border border-blush-deep bg-white" aria-label="Items in this move">
               {lines.map((l) => {
                 const item = byId.get(l.itemId);
-                const tooMany = direction === "pull" && l.qty > (item?.onHand ?? 0);
+                const max = maxFor(item);
+                const tooMany = l.qty > max;
+                const unit = item?.unit ?? "";
                 return (
                   <li key={l.itemId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5">
                     <div className="min-w-0 flex-1 basis-40">
                       <p className="text-sm font-medium text-ink">{item?.name}</p>
                       <p className={tooMany ? "text-xs text-wine" : "text-xs text-ink-soft"}>
-                        {tooMany ? `Only ${item?.onHand} on hand` : `${item?.onHand} ${item?.unit} on hand`}
+                        {direction === "pull"
+                          ? tooMany ? `Only ${max} on hand` : `${max} ${unit} on hand`
+                          : tooMany
+                            ? max ? `Only ${max} ${unit} left to return for this job` : "Not pulled to this job, so it cannot be returned"
+                            : `${max} ${unit} pulled to this job, not yet returned`}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <Stepper value={l.qty} max={maxFor(item)} label={`quantity of ${item?.name}`} onChange={(qty) => setLines((ls) => ls.map((x) => (x.itemId === l.itemId ? { ...x, qty } : x)))} />
+                      <Stepper value={l.qty} max={Math.max(1, max)} label={`quantity of ${item?.name}`} onChange={(qty) => setLines((ls) => ls.map((x) => (x.itemId === l.itemId ? { ...x, qty } : x)))} />
                       <button type="button" className="text-sm font-medium text-wine hover:underline" aria-label={`Remove ${item?.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.itemId !== l.itemId))}>
                         Remove
                       </button>

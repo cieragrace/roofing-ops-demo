@@ -615,14 +615,15 @@ export function getPriceList(db: Database): PriceItem[] {
 
 /**
  * An inventory row joined to its price-list item. `low` = at or below the reorder point.
- * `valueCents` is on hand times unit cost (0 when `unpriced`).
+ * `unitCostCents` is the average cost paid for the stock on the shelf (null = no cost history yet),
+ * which is not the supplier's current list price. `valueCents` is on hand times that cost (0 when `unpriced`).
  */
 export interface InventoryItemRow extends InventoryRow {
   sku: string;
   name: string;
   category: string;
   unit: string;
-  /** The supplier's list price (the Material costs tab). Unit cost is what stock is valued at. */
+  /** The supplier's list price (the Material costs tab). Stock is valued at `unitCostCents`, the average cost paid. */
   priceCents: number;
   low: boolean;
   unpriced: boolean;
@@ -1337,9 +1338,24 @@ function insertMoveLine(db: Database, moveId: string, itemId: string, qty: numbe
   });
 }
 
+/** What a job still holds from the warehouse: pulls minus returns per item, for items above zero. */
+export function getJobNetPulled(db: Database, jobId: string): { itemId: string; qty: number }[] {
+  return all<{ itemId: string; qty: number }>(
+    db,
+    `SELECT l.item_id AS itemId, SUM(CASE m.type WHEN 'pull' THEN l.qty ELSE -l.qty END) AS qty
+     FROM inventory_move_lines l
+     JOIN inventory_moves m ON m.id = l.move_id
+     WHERE m.job_id = $jobId AND m.type IN ('pull', 'return')
+     GROUP BY l.item_id
+     HAVING SUM(CASE m.type WHEN 'pull' THEN l.qty ELSE -l.qty END) > 0`,
+    { $jobId: jobId },
+  );
+}
+
 /**
  * Log a pull (warehouse to job) or a return (job to warehouse). Duplicate items are added together.
- * A pull larger than the stock on hand is rejected and nothing is written. Returns the new move id.
+ * A pull larger than the stock on hand, or a return larger than what the job has pulled and not
+ * yet returned, is rejected and nothing is written. Returns the new move id.
  */
 export function logInventoryMove(db: Database, input: MoveInput): string {
   const merged = new Map<string, number>();
@@ -1358,6 +1374,14 @@ export function logInventoryMove(db: Database, input: MoveInput): string {
         );
         if (!row) throw new Error(`${itemId} is not a stocked item.`);
         if (qty > row.onHand) throw new Error(`Only ${row.onHand} of ${row.name} on hand.`);
+      }
+    } else {
+      const pulled = new Map(getJobNetPulled(db, input.jobId).map((r) => [r.itemId, r.qty]));
+      for (const [itemId, qty] of merged) {
+        const row = one<{ name: string }>(db, "SELECT p.name FROM inventory i JOIN price_items p ON p.id = i.item_id WHERE i.item_id = $id", { $id: itemId });
+        if (!row) throw new Error(`${itemId} is not a stocked item.`);
+        const left = pulled.get(itemId) ?? 0;
+        if (qty > left) throw new Error(left ? `Only ${left} of ${row.name} left to return for this job.` : `${row.name} has not been pulled to this job.`);
       }
     }
     const id = nextMoveId(db);
