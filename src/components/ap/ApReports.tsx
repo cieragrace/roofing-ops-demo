@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ApInvoiceTable } from "@/components/ap/ApInvoiceTable";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StatTile } from "@/components/ui/StatTile";
@@ -138,21 +139,23 @@ export function ApReports() {
         )}
 
         {view === "payroll" && (
-          <div className="no-print mb-4 flex flex-wrap items-center gap-3">
-            <button type="button" className="min-h-11 rounded-lg border border-wine/35 bg-cream px-3 text-sm font-medium text-wine hover:bg-blush disabled:opacity-40" disabled={weekIdx <= 0} onClick={() => go({ week: WEEKS[weekIdx - 1] })}>
-              ← Previous
-            </button>
-            <label className="flex items-center gap-2 text-sm text-ink-soft">
-              Pay week
-              <select className="min-h-11 rounded-lg border border-blush-deep bg-cream px-2 text-ink" value={weekStart} onChange={(e) => go({ week: e.target.value })}>
+          <div className="no-print mb-4 flex items-center gap-2 sm:gap-3">
+            <Button variant="secondary" className="shrink-0 px-3" disabled={weekIdx <= 0} onClick={() => go({ week: WEEKS[weekIdx - 1] })} aria-label="Previous pay week">
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Previous</span>
+            </Button>
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink-soft sm:flex-none">
+              <span className="sr-only sm:not-sr-only">Pay week</span>
+              <select className="min-h-11 w-full min-w-0 rounded-lg border border-blush-deep bg-cream px-2 text-sm text-ink" value={weekStart} onChange={(e) => go({ week: e.target.value })}>
                 {WEEKS.map((w) => (
-                  <option key={w} value={w}>{formatDateShort(w)} to {formatDate(addDays(w, 6))}{w === DEMO_WEEK ? " (this week)" : ""}</option>
+                  <option key={w} value={w}>{formatDateShort(w)} to {formatDateShort(addDays(w, 6))}{w === DEMO_WEEK ? " (this week)" : ""}</option>
                 ))}
               </select>
             </label>
-            <button type="button" className="min-h-11 rounded-lg border border-wine/35 bg-cream px-3 text-sm font-medium text-wine hover:bg-blush disabled:opacity-40" disabled={weekIdx >= WEEKS.length - 1} onClick={() => go({ week: WEEKS[weekIdx + 1] })}>
-              Next →
-            </button>
+            <Button variant="secondary" className="shrink-0 px-3" disabled={weekIdx >= WEEKS.length - 1} onClick={() => go({ week: WEEKS[weekIdx + 1] })} aria-label="Next pay week">
+              <span className="hidden sm:inline">Next</span>
+              <span aria-hidden="true">→</span>
+            </Button>
           </div>
         )}
 
@@ -209,18 +212,21 @@ export function ApReports() {
   );
 }
 
+/** First column of the two summary tables: it stays put while the amounts scroll sideways on a phone. */
+const STICKY = "sticky left-0 max-w-[9.5rem] bg-cream px-4 sm:max-w-none sm:px-6";
+
 function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
   const names = [...new Map(aging.map((a) => [a.contractorId, a.contractorName]))];
   const cell = (id: string, b: AgingBucket) => aging.find((a) => a.contractorId === id && a.bucket === b)?.cents ?? 0;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Aging by contractor, scrolls sideways on small screens">
       <table className="w-full min-w-[34rem] border-collapse text-sm">
         <caption className="sr-only">Open AP by contractor and aging bucket</caption>
         <thead>
           <tr className="border-b border-blush-deep text-left text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
-            <th scope="col" className="px-4 py-2.5 font-medium sm:px-6">Contractor</th>
+            <th scope="col" className={cn(STICKY, "py-2.5 font-medium")}>Contractor</th>
             {AGING_BUCKETS.map((b) => (
-              <th key={b} scope="col" className="px-3 py-2.5 text-right font-medium">{AGING_LABELS[b]}</th>
+              <th key={b} scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{AGING_LABELS[b]}</th>
             ))}
             <th scope="col" className="px-4 py-2.5 text-right font-medium sm:px-6">Total</th>
           </tr>
@@ -230,7 +236,7 @@ function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
             const total = AGING_BUCKETS.reduce((n, b) => n + cell(id, b), 0);
             return (
               <tr key={id} className="border-b border-blush-deep/70 last:border-b-0">
-                <th scope="row" className="px-4 py-2.5 text-left font-medium sm:px-6"><Link href={`/contractors/${id}/`} className="text-wine hover:underline">{name}</Link></th>
+                <th scope="row" className={cn(STICKY, "py-2.5 text-left font-medium")}><Link href={`/contractors/${id}/`} className="text-wine hover:underline">{name}</Link></th>
                 {AGING_BUCKETS.map((b) => (
                   <td key={b} className="tabular px-3 py-2.5 text-right">{cell(id, b) ? formatMoney(cell(id, b)) : "—"}</td>
                 ))}
@@ -250,21 +256,21 @@ function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
 function PayrollSummary({ rows }: { rows: ReturnType<typeof getPayrollDue> }) {
   if (!rows.length) return <p className="px-4 py-6 text-center text-sm text-ink-soft sm:px-6">Nobody is owed for this pay week.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[34rem] border-collapse text-sm">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Payroll due by contractor, scrolls sideways on small screens">
+      <table className="w-full min-w-[30rem] border-collapse text-sm">
         <caption className="sr-only">Payroll due by contractor</caption>
         <thead>
           <tr className="border-b border-blush-deep text-left text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
-            <th scope="col" className="px-4 py-2.5 font-medium sm:px-6">Contractor</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">Due this week</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">Carried over</th>
+            <th scope="col" className={cn(STICKY, "py-2.5 font-medium")}>Contractor</th>
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Due this week</th>
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Carried over</th>
             <th scope="col" className="px-4 py-2.5 text-right font-medium sm:px-6">Pay</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.contractorId} className="border-b border-blush-deep/70">
-              <th scope="row" className="px-4 py-2.5 text-left font-medium sm:px-6">
+              <th scope="row" className={cn(STICKY, "py-2.5 text-left font-medium")}>
                 <Link href={`/contractors/${r.contractorId}/`} className="text-wine hover:underline">{r.contractorName}</Link>
                 <span className="block text-xs font-normal text-ink-soft">{r.trade}</span>
               </th>
@@ -276,7 +282,7 @@ function PayrollSummary({ rows }: { rows: ReturnType<typeof getPayrollDue> }) {
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-blush-deep font-semibold">
-            <td className="px-4 py-3 sm:px-6">Total</td>
+            <td className={cn(STICKY, "py-3")}>Total</td>
             <td className="tabular px-3 py-3 text-right">{formatMoney(rows.reduce((n, r) => n + r.weekCents, 0))}</td>
             <td className="tabular px-3 py-3 text-right">{formatMoney(rows.reduce((n, r) => n + r.carriedCents, 0))}</td>
             <td className="tabular px-4 py-3 text-right sm:px-6">{formatMoney(rows.reduce((n, r) => n + r.weekCents + r.carriedCents, 0))}</td>
