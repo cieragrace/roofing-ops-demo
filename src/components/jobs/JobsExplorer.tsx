@@ -26,17 +26,18 @@ const columns: Column<JobRow>[] = [
   {
     key: "stage",
     header: "Stage",
+    className: "whitespace-nowrap",
     cell: (j) => (
       <>
         {STAGE_LABELS[j.stage]}
-        <span className="hidden sm:inline"> · {formatDateShort(j.stageDates[j.stage])}</span>
+        <span className="hidden lg:inline"> · {formatDateShort(j.stageDates[j.stage])}</span>
       </>
     ),
   },
   { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
-  { key: "pm", header: "PM", mobile: "hidden", cell: (j) => j.pmName },
+  { key: "pm", header: "PM", mobile: "hidden", className: "hidden lg:table-cell", cell: (j) => j.pmName },
   { key: "type", header: "Type", mobile: "aside", cell: (j) => <StatusBadge status={j.type} /> },
-  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (j) => formatNumber(j.squares) },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", className: "hidden lg:table-cell", cell: (j) => formatNumber(j.squares) },
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
 

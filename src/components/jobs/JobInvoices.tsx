@@ -10,7 +10,7 @@ import { invoiceDisplayStatus } from "@/lib/selectors";
 const columns: Column<InvoiceRow>[] = [
   { key: "number", header: "Invoice", primary: true, cell: (i) => i.number },
   { key: "contractor", header: "Contractor", mobile: "title", cell: (i) => i.contractorName },
-  { key: "due", header: "Due", mobileLabel: true, cell: (i) => formatDate(i.dueDate) },
+  { key: "due", header: "Due", mobileLabel: true, className: "whitespace-nowrap", cell: (i) => formatDate(i.dueDate) },
   { key: "status", header: "Status", mobile: "aside", cell: (i) => <StatusBadge status={invoiceDisplayStatus(i)} /> },
   { key: "total", header: "Total", align: "right", mobile: "trailing", cell: (i) => formatMoney(i.totalCents) },
 ];

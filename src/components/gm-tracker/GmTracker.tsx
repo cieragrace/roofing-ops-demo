@@ -25,7 +25,7 @@ const columns: Column<JobRow>[] = [
   },
   { key: "stage", header: "Stage", cell: (j) => STAGE_LABELS[j.stage] },
   { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
-  { key: "pm", header: "PM", mobile: "hidden", cell: (j) => j.pmName },
+  { key: "pm", header: "PM", mobile: "hidden", className: "hidden lg:table-cell", cell: (j) => j.pmName },
   { key: "type", header: "Type", mobile: "aside", cell: (j) => <StatusBadge status={j.type} /> },
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
@@ -90,13 +90,13 @@ export function GmTracker() {
 
       <Card title="Project managers by stage" padding="none" className="mb-6">
         <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Project manager by stage matrix, scrolls sideways on small screens">
-          <table className="w-full min-w-[44rem] border-collapse text-sm">
+          <table className="w-full min-w-[40rem] border-collapse text-sm">
             <caption className="sr-only">Jobs per project manager and stage</caption>
             <thead>
-              <tr className="border-b border-blush-deep text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
+              <tr className="border-b border-blush-deep text-[0.68rem] uppercase tracking-[0.06em] text-ink-soft lg:tracking-[0.14em]">
                 <th scope="col" className="sticky left-0 z-10 bg-cream px-4 py-2.5 text-left font-medium sm:px-6">Project manager</th>
                 {stages.map((s) => (
-                  <th key={s.stage} scope="col" className="px-2 py-2.5 text-center font-medium">{s.label}</th>
+                  <th key={s.stage} scope="col" className="px-1 py-2.5 text-center font-medium lg:px-2">{s.label}</th>
                 ))}
                 <th scope="col" className="px-3 py-2.5 text-right font-medium sm:pr-6">Total</th>
               </tr>

@@ -19,11 +19,12 @@ export function ApInvoiceTable({ rows, caption, onMarkPaid }: Props) {
   const columns: Column<InvoiceRow>[] = [
     { key: "number", header: "Invoice", primary: true, cell: (i) => i.number },
     { key: "job", header: "Job", cell: (i) => `${i.jobNumber} ${i.jobCustomer}` },
-    { key: "due", header: "Due", mobile: "title", mobileLabel: true, cell: (i) => formatDate(i.dueDate) },
+    { key: "due", header: "Due", mobile: "title", mobileLabel: true, className: "whitespace-nowrap", cell: (i) => formatDate(i.dueDate) },
     {
       key: "age",
       header: "Aging",
       mobile: "hidden",
+      className: "hidden lg:table-cell",
       cell: (i) => {
         const late = daysBetween(i.dueDate, DEMO_TODAY);
         return late > 0 ? `${late} days late (${AGING_LABELS[agingBucket(i)]})` : "Not yet due";

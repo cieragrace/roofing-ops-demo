@@ -10,7 +10,7 @@ import { formatMoney, formatMoneyCompact } from "@/lib/format";
 
 const columns: Column<ContractorSummary>[] = [
   { key: "name", header: "Contractor", primary: true, cell: (c) => c.name },
-  { key: "trade", header: "Trade", mobile: "hidden", cell: (c) => c.trade },
+  { key: "trade", header: "Trade", mobile: "hidden", className: "hidden md:table-cell", cell: (c) => c.trade },
   { key: "paid", header: "Paid", align: "right", cell: (c) => formatMoney(c.paidCents, { cents: false }) },
   { key: "due", header: "Due", align: "right", mobile: "trailing", mobileLabel: true, cell: (c) => formatMoney(c.dueCents, { cents: false }) },
   {
@@ -23,6 +23,7 @@ const columns: Column<ContractorSummary>[] = [
     key: "split",
     header: "Paid share",
     mobile: "hidden",
+    className: "hidden lg:table-cell",
     cell: (c) => {
       const all = c.paidCents + c.dueCents;
       return (

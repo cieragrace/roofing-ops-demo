@@ -35,7 +35,7 @@ function expiryHint(m: MunicipalityRow): string {
 const licenseColumns: Column<MunicipalityRow & { status: Status }>[] = [
   { key: "muni", header: "Municipality", primary: true, cell: (m) => m.name },
   { key: "license", header: "License", mobile: "title", cell: (m) => m.license.name },
-  { key: "number", header: "Number", mobile: "hidden", cell: (m) => <span className="tabular">{m.license.number}</span> },
+  { key: "number", header: "Number", mobile: "hidden", className: "whitespace-nowrap", cell: (m) => <span className="tabular">{m.license.number}</span> },
   {
     key: "expires",
     header: "Expires",
@@ -52,7 +52,7 @@ const yesNo = (required: boolean) => (required ? <span className="text-ink">Requ
 
 const codeColumns: Column<MunicipalityRow>[] = [
   { key: "muni", header: "Municipality", primary: true, cell: (m) => m.name },
-  { key: "edition", header: "Code edition", mobile: "hidden", cell: (m) => m.codeEdition },
+  { key: "edition", header: "Code edition", mobile: "hidden", className: "hidden lg:table-cell", cell: (m) => m.codeEdition },
   {
     key: "permit",
     header: "Re-roof permit",

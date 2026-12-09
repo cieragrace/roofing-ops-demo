@@ -18,8 +18,8 @@ type Filter = "due" | "paid" | "all";
 const columns: Column<InvoiceRow>[] = [
   { key: "number", header: "Invoice", primary: true, cell: (i) => i.number },
   { key: "job", header: "Job", cell: (i) => `${i.jobNumber} · ${i.jobAddress}, ${i.jobTown}` },
-  { key: "issued", header: "Issued", mobile: "hidden", cell: (i) => formatDate(i.issueDate) },
-  { key: "due", header: "Due", mobile: "title", mobileLabel: true, cell: (i) => formatDate(i.dueDate) },
+  { key: "issued", header: "Issued", mobile: "hidden", className: "hidden whitespace-nowrap lg:table-cell", cell: (i) => formatDate(i.issueDate) },
+  { key: "due", header: "Due", mobile: "title", mobileLabel: true, className: "whitespace-nowrap", cell: (i) => formatDate(i.dueDate) },
   { key: "status", header: "Status", mobile: "aside", cell: (i) => <StatusBadge status={invoiceDisplayStatus(i)} /> },
   { key: "total", header: "Total", align: "right", mobile: "trailing", cell: (i) => formatMoney(i.totalCents) },
 ];

@@ -30,6 +30,7 @@ export interface Column<T> {
    * Default: right-aligned "meta" columns show their header.
    */
   mobileLabel?: boolean | string;
+  /** Extra classes for the column's table cells, header included (for example "hidden lg:table-cell"). */
   className?: string;
 }
 
@@ -49,7 +50,8 @@ interface DataTableProps<T> {
 }
 
 /**
- * A real <table> from 640px up; compact two-line cards below 640px (never scrolls sideways).
+ * A real <table> from 640px up (ids and amounts never wrap; give long-text columns room by hiding
+ * minor ones below 1024px with `className: "hidden lg:table-cell"`); compact two-line cards below 640px (never scrolls sideways).
  * Card line 1 is the primary column plus any "title" columns; line 2 is the muted
  * "meta" columns with one "trailing" amount or status at the right.
  * With `rowHref` the whole row is clickable through a stretched link on the
@@ -79,14 +81,14 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
 
   return (
     <div className={className}>
-      {/* Table, 640px and up */}
-      <div className="hidden sm:block">
+      {/* Table, 640px and up. It scrolls inside its card rather than widening the page. */}
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="border-b border-blush-deep text-left text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("px-3 py-2.5 font-medium first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6", c.align === "right" && "text-right")}>
+                <th key={c.key} scope="col" className={cn("whitespace-nowrap px-3 py-2.5 font-medium first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6", c.align === "right" && "text-right", c.className)}>
                   {c.header}
                 </th>
               ))}
@@ -102,8 +104,8 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
                       key={c.key}
                       className={cn(
                         "px-3 py-3 align-middle first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6",
-                        c.align === "right" && "tabular text-right",
-                        c === primary && "font-medium text-ink",
+                        c.align === "right" && "tabular whitespace-nowrap text-right",
+                        c === primary && "whitespace-nowrap font-medium text-ink",
                         c.className,
                       )}
                     >
@@ -124,7 +126,7 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
             <tfoot>
               <tr className="border-t-2 border-blush-deep font-semibold text-ink">
                 {columns.map((c) => (
-                  <td key={c.key} className={cn("px-3 py-3 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6", c.align === "right" && "tabular text-right")}>
+                  <td key={c.key} className={cn("whitespace-nowrap px-3 py-3 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6", c.align === "right" && "tabular text-right", c.className)}>
                     {footer[c.key] ?? null}
                   </td>
                 ))}
