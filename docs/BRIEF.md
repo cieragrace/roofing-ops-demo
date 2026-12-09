@@ -47,7 +47,7 @@ Inter (body) via `next/font`. Charts: hand-rolled SVG/CSS (no heavy chart lib ne
 | token | hex | use |
 |---|---|---|
 | wine | `#883C4E` | headings, primary buttons, logo, links |
-| wine-deep | ~`#3A1824`→`#2A1119` | dashboard hero panel gradient (deep plum-wine) |
+| chart-replace / chart-repair | `#883C4E` / `#C49A5E` | light dashboard panel bars (ink `#6B5459`, lines `#EADBD5`) |
 | gold | `#B5884D` | repair bars, highlights, paid confirmations |
 | rose | muted wine-rose (~`#C98A98` on dark) | replacement bars on the dark panel |
 | blush | `#FAF0EC` | page background |
@@ -63,8 +63,8 @@ Ciera Grace Consulting — no roofing company name.
   sizes, closes on route change / Esc / backdrop click, focus-trapped), CG logo, title.
 - **Demo banner** pinned at very top, slim, wine bg / blush text:
   "Demo data — the live app pulls from a confidential API; everything here is fictional."
-- **Home `/`**: (1) **Company dashboard** dark wine-plum panel: grouped bar chart per PM —
-  Replace (rose) vs Repair (gold), value labels on bars, legend; below it 4 stat tiles:
+- **Home `/`**: (1) **Company dashboard** light cream panel: grouped bar chart per PM —
+  Replace (wine) vs Repair (gold), value labels on bars, legend; below it 4 stat tiles:
   total roofs + PM count, total squares, Replace↔Repair split bar, repair count. Every bar/tile
   clicks to the filtered job list. (2) **8 section tiles** as big buttons: Estimating, AP / Payroll,
   Contractors, Materials & Pricing, GM Tracker, Licensing Permits & Codes, Reports, Users &

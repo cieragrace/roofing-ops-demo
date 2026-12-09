@@ -4,8 +4,6 @@
 @theme {
   --color-wine: #883c4e;
   --color-wine-dark: #6e2f3f;
-  --color-wine-deep: #3a1824;
-  --color-wine-night: #2a1119;
   --color-gold: #b5884d;
   --color-gold-deep: #86602c;
   --color-gold-soft: #dcc194;
@@ -19,6 +17,12 @@
   --color-sage: #3f5e48;
   --color-sage-soft: #e6ede4;
   --color-champagne: #f6ebda;
+
+  /* Home dashboard chart (light panel). chart-ink is 6.8:1 on cream, 6.2:1 on blush. */
+  --color-chart-replace: #883c4e;
+  --color-chart-repair: #c49a5e;
+  --color-chart-ink: #6b5459;
+  --color-chart-line: #eadbd5;
 
   --shadow-card: 0 1px 2px rgb(58 24 36 / 0.05), 0 8px 24px -12px rgb(58 24 36 / 0.14);
   --shadow-panel: 0 24px 48px -24px rgb(42 17 25 / 0.55);
@@ -50,14 +54,10 @@
     font-variant-numeric: lining-nums;
   }
 
-  /* Wine passes 3:1 against blush and cream; gold does not. Dark panels opt into a light ring. */
+  /* Wine passes 3:1 against blush and cream; gold does not. */
   :focus-visible {
     outline: 2px solid var(--color-wine);
     outline-offset: 2px;
-  }
-
-  .focus-light :focus-visible {
-    outline-color: var(--color-gold-soft);
   }
 }
 

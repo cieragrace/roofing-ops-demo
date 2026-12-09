@@ -199,8 +199,8 @@ Use `padding="none"` on the surrounding Card.
 - **Today is `DEMO_TODAY` ("2026-11-20").** Never `new Date()` or `Math.random()` in app code.
 - **Every count or total is a link** to its list: `jobsHref({ pm, type, stage, muni, month })`,
   `/invoices/<id>/`, `/contractors/<id>/`, `/licensing/<id>/`, `/materials/#inv-<itemId>`.
-- **Colors are tokens only** (`globals.css` `@theme`): `wine`, `wine-dark`, `wine-deep`,
-  `wine-night`, `gold`, `gold-deep`, `gold-soft`, `rose`, `rose-soft`, `blush`, `blush-deep`,
+- **Colors are tokens only** (`globals.css` `@theme`): `wine`, `wine-dark`, `chart-replace`, `chart-repair`, `chart-ink`, `chart-line`,
+  `gold`, `gold-deep`, `gold-soft`, `rose`, `rose-soft`, `blush`, `blush-deep`,
   `cream`, `ink`, `ink-soft`, `sage`, `sage-soft`, `champagne`. No hex in components.
   Text on light backgrounds: `gold-deep`, not `gold` (contrast).
 - Headings are serif automatically (`h1` to `h3`); numbers in columns get the `tabular` class.

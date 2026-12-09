@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { MENU_EXTRAS, SECTIONS } from "@/lib/sections";
+import { DemoBanner } from "./DemoBanner";
 import { Logo } from "./Logo";
 import { SectionIcon } from "./SectionIcon";
 
@@ -56,9 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <header data-shell-chrome className="sticky top-0 z-30">
-        <p className="bg-wine px-4 py-1.5 text-center text-[0.7rem] leading-snug text-blush sm:text-xs">
-          Demo data — the live app pulls from a confidential API; everything here is fictional.
-        </p>
+        <DemoBanner />
         <div className="border-b border-blush-deep bg-cream/95 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-2 sm:gap-3 sm:px-4 lg:px-6">
             <button
