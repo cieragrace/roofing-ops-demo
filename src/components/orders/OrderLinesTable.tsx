@@ -1,8 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatMoney, formatPercent } from "@/lib/format";
-import { SMART_ORDER_RULES, type SmartOrder, type SmartOrderLineKey } from "@/lib/smart-order";
+import { formatMoney } from "@/lib/format";
+import { percentLabel, SMART_ORDER_RULES, type SmartOrder, type SmartOrderLineKey } from "@/lib/smart-order";
 import { NumberInput } from "./fields";
 
 interface Props {
@@ -80,7 +80,7 @@ export function OrderTotalsList({ order, delivery }: { order: SmartOrder; delive
   return (
     <dl className="ml-auto w-full max-w-sm text-sm">
       <Row label="Materials subtotal" value={t.materialsCents} />
-      <Row label={`Sales tax (${formatPercent(order.taxBp / 10000, order.taxBp % 100 ? 1 : 0)})`} value={t.taxCents} />
+      <Row label={`Sales tax (${percentLabel(order.taxBp / 100)})`} value={t.taxCents} />
       <Row label={delivery ? "Delivery fee" : "Delivery (will call)"} value={t.deliveryCents} />
       <div className="mt-1 flex items-baseline justify-between border-t-2 border-wine pt-2">
         <dt className="font-medium">Order total</dt>
