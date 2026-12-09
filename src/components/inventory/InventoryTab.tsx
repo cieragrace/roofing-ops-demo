@@ -11,6 +11,7 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { INPUT } from "@/components/orders/fields";
 import { Button } from "@/components/ui/Button";
+import { CountPanel } from "./CountPanel";
 import { LogMovePanel } from "./LogMovePanel";
 import { RecentMoves } from "./RecentMoves";
 import { StockList } from "./StockList";
@@ -43,7 +44,8 @@ export function InventoryTab() {
   const view = params.get("view") === "value" ? "value" : "stock";
   const category = params.get("category") ?? "";
   const [search, setSearch] = useState("");
-  const [panel, setPanel] = useState<"move" | null>(() => (params.get("panel") === "move" ? "move" : null));
+  const [panel, setPanel] = useState<"move" | "count" | null>(() => (params.get("panel") === "move" ? "move" : null));
+  const [countItem, setCountItem] = useState<string | null>(null);
 
   const summary = useQuery(getInventorySummary, []);
   const items = useQuery(getInventory, []);
@@ -79,8 +81,10 @@ export function InventoryTab() {
 
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Button onClick={() => setPanel(panel === "move" ? null : "move")} aria-expanded={panel === "move"}>Log a move</Button>
+        <Button variant="secondary" onClick={() => { setCountItem(null); setPanel(panel === "count" ? null : "count"); }} aria-expanded={panel === "count"}>Count adjustment</Button>
       </div>
       {panel === "move" && <LogMovePanel initialJobId={params.get("job")} onClose={() => setPanel(null)} />}
+      {panel === "count" && <CountPanel key={countItem ?? "none"} initialItemId={countItem} onClose={() => setPanel(null)} />}
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-blush-deep">
         <div className="flex gap-6" role="group" aria-label="Inventory view">
@@ -116,7 +120,11 @@ export function InventoryTab() {
           {visible.length === 0 ? (
             <p className="rounded-lg border border-dashed border-blush-deep px-4 py-8 text-center text-sm text-ink-soft">No items match.</p>
           ) : (
-            <StockList items={visible} onCount={() => {}} />
+            <StockList items={visible} onCount={(i) => {
+                setCountItem(i.itemId);
+                setPanel("count");
+                requestAnimationFrame(() => document.getElementById("count-panel")?.scrollIntoView({ block: "start" }));
+              }} />
           )}
         </>
       )}
