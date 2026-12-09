@@ -78,8 +78,8 @@ export function InventoryTab() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
         <StatTile label="Items" value={formatNumber(summary.items)} hint="Shelved in the warehouse" href={href({})} />
         <StatTile label="Low stock" value={formatNumber(summary.low)} hint="At or below reorder point" href={href({ filter: "low" })} />
-        <StatTile label="Stock value" value={formatMoney(summary.valueCents, { cents: false })} hint="On hand at unit cost" href={href({ view: "value" })} />
-        <StatTile label="Unpriced" value={formatNumber(summary.unpriced)} hint="No unit cost yet" href={href({ filter: "unpriced" })} />
+        <StatTile label="Stock value" value={formatMoney(summary.valueCents, { cents: false })} hint="On hand at average cost paid" href={href({ view: "value" })} />
+        <StatTile label="Unpriced" value={formatNumber(summary.unpriced)} hint="No cost history yet" href={href({ filter: "unpriced" })} />
       </div>
 
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">

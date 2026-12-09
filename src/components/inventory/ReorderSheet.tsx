@@ -70,7 +70,7 @@ export function ReorderSheet() {
                   <th scope="col" className="px-2 py-2 text-right font-medium">On hand</th>
                   <th scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">Reorder at</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">Order</th>
-                  <th scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">Unit cost</th>
+                  <th scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">Avg cost</th>
                   <th scope="col" className="py-2 pl-2 text-right font-medium">Est. cost</th>
                 </tr>
               </thead>
@@ -88,8 +88,8 @@ export function ReorderSheet() {
                       <td className="tabular px-2 py-2 text-right align-top">{formatNumber(r.onHand)}</td>
                       <td className="tabular hidden px-2 py-2 text-right align-top sm:table-cell">{formatNumber(r.reorderPoint)}</td>
                       <td className="tabular px-2 py-2 text-right align-top font-semibold">{formatNumber(r.suggestedQty)} <span className="font-normal text-ink-soft">{r.unit}</span></td>
-                      <td className="tabular hidden px-2 py-2 text-right align-top sm:table-cell">{r.unitCostCents === null ? "Not priced" : formatMoney(r.unitCostCents)}</td>
-                      <td className="tabular py-2 pl-2 text-right align-top">{r.lineCents === null ? <span className="text-ink-soft">Not priced</span> : formatMoney(r.lineCents)}</td>
+                      <td className="tabular hidden px-2 py-2 text-right align-top sm:table-cell">{r.unitCostCents === null ? "No cost history" : formatMoney(r.unitCostCents)}</td>
+                      <td className="tabular py-2 pl-2 text-right align-top">{r.lineCents === null ? <span className="text-ink-soft">{"–"}</span> : formatMoney(r.lineCents)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -108,7 +108,7 @@ export function ReorderSheet() {
 
         {unpriced > 0 && (
           <p className="mt-3 text-sm text-ink-soft">
-            {unpriced} {unpriced === 1 ? "item has" : "items have"} no unit cost yet, so the estimate above leaves {unpriced === 1 ? "it" : "them"} out. Ask the supplier for a quote.
+            {unpriced} {unpriced === 1 ? "item has" : "items have"} no cost history yet, so the estimate above leaves {unpriced === 1 ? "it" : "them"} out. Ask the supplier for a quote.
           </p>
         )}
         {heldBack.length > 0 && (
