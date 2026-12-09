@@ -9,6 +9,7 @@ export const REPORTS = [
   { href: "/reports/pm-performance/", label: "PM performance", short: "By PM" },
   { href: "/reports/contractor-payouts/", label: "Contractor payouts", short: "Payouts" },
   { href: "/reports/permit-audit/", label: "Permit audit", short: "Permit audit" },
+  { href: "/reports/contractor-compliance/", label: "Contractor compliance", short: "Compliance" },
 ] as const;
 
 /** Switches between reports. Current report is bold wine with an underline; no pill. */
