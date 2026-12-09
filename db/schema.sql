@@ -179,12 +179,13 @@ CREATE TABLE invoices (
   job_id        TEXT NOT NULL REFERENCES jobs (id),
   issue_date    TEXT NOT NULL CHECK (issue_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   due_date      TEXT NOT NULL,
-  paid_at       TEXT,
+  paid_date     TEXT,
   status        TEXT NOT NULL CHECK (status IN ('paid', 'due')),
   memo          TEXT,
   CHECK (due_date >= issue_date),
   -- An invoice is paid exactly when it has a paid date.
-  CHECK ((status = 'paid') = (paid_at IS NOT NULL))
+  CHECK ((status = 'paid') = (paid_date IS NOT NULL)),
+  CHECK (paid_date IS NULL OR paid_date >= issue_date)
 ) WITHOUT ROWID;
 
 CREATE INDEX idx_invoices_contractor ON invoices (contractor_id, status);

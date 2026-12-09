@@ -100,7 +100,7 @@ async function main() {
       return [e.id, e.muniId, e.jobId, id, e.type, e.date, e.result, e.note];
     }));
 
-  insertAll(db, "invoices", ["id", "number", "contractor_id", "job_id", "issue_date", "due_date", "paid_at", "status", "memo"],
+  insertAll(db, "invoices", ["id", "number", "contractor_id", "job_id", "issue_date", "due_date", "paid_date", "status", "memo"],
     invoices.map((v) => [v.id, v.number, v.contractorId, v.jobId, v.issueDate, v.dueDate, v.paidDate, v.status, v.memo ?? null]));
 
   insertAll(db, "invoice_lines", ["invoice_id", "position", "description", "qty", "unit", "unit_cents"],
@@ -130,6 +130,7 @@ async function main() {
   writeFileSync(outFile, bytes);
   copyFileSync(wasmPath, path.join(outDir, "sql-wasm.wasm"));
 
+  // Table names here are literals from the call below, never input.
   const count = (table: string) => db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0];
   console.log(
     `demo.db ${(bytes.length / 1024).toFixed(1)} KB: ${count("jobs")} jobs, ${count("invoices")} invoices, ` +

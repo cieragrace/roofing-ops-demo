@@ -317,7 +317,7 @@ function loadInvoices(db: Database, filter: InvoiceFilter, id?: string): Invoice
   const rows = all<Omit<InvoiceRow, "lines">>(
     db,
     `SELECT v.id, v.number, v.contractor_id AS contractorId, v.job_id AS jobId,
-            v.issue_date AS issueDate, v.due_date AS dueDate, v.paid_at AS paidDate,
+            v.issue_date AS issueDate, v.due_date AS dueDate, v.paid_date AS paidDate,
             v.status, v.memo, t.total_cents AS totalCents,
             c.name AS contractorName, j.number AS jobNumber, j.customer AS jobCustomer,
             j.address AS jobAddress, j.town AS jobTown
@@ -649,7 +649,7 @@ export function getRolePermissions(db: Database): PermissionMatrix {
 
 /** Mark a due invoice paid as of the demo's today. No effect if already paid. */
 export function markInvoicePaid(db: Database, id: string): void {
-  exec(db, `UPDATE invoices SET status = 'paid', paid_at = $today WHERE id = $id AND status = 'due'`, {
+  exec(db, `UPDATE invoices SET status = 'paid', paid_date = $today WHERE id = $id AND status = 'due'`, {
     $id: id,
     $today: DEMO_TODAY,
   });

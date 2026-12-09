@@ -10,7 +10,7 @@ import { useDemoDb } from "@/lib/db/DemoDbProvider";
 import { markInvoicePaid, togglePermission } from "@/lib/db/queries";
 
 export interface DemoStore {
-  /** UPDATE invoices SET status = 'paid', paid_at = <demo today>. No-op if already paid. */
+  /** UPDATE invoices SET status = 'paid', paid_date = <demo today>. No-op if already paid. */
   markInvoicePaid: (id: string) => void;
   /** INSERT or DELETE one role_permissions row. */
   togglePermission: (role: RoleId, permission: PermissionId) => void;

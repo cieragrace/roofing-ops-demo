@@ -85,7 +85,7 @@ async function main() {
   assert.deepEqual(q.getRolePermissions(db).crew, start);
 
   // Constraints hold: a paid invoice must have a paid date.
-  assert.throws(() => db.run("UPDATE invoices SET paid_at = NULL WHERE id = $id", { $id: due.id }));
+  assert.throws(() => db.run("UPDATE invoices SET paid_date = NULL WHERE id = $id", { $id: due.id }));
 
   // Permit rules and inspectors come from the database.
   const munis = q.getMunicipalities(db);

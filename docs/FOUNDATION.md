@@ -54,7 +54,7 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `jobs` | id, number, customer, address, town, muni_id, pm_id, type, squares, shingle_item_id, stage, contract_cents | FKs to pms, municipalities, price_items, stages |
 | `job_stage_events` | (job_id, stage), reached_on | one row per stage reached |
 | `contractors` | id, name, trade, contact_name, terms_days, since | |
-| `invoices` | id, number, contractor_id, job_id, issue_date, due_date, paid_at, status, memo | CHECK: paid exactly when `paid_at` is set |
+| `invoices` | id, number, contractor_id, job_id, issue_date, due_date, paid_date, status, memo | CHECK: paid exactly when `paid_date` is set |
 | `invoice_lines` | (invoice_id, position), description, qty, unit, unit_cents | |
 | `invoice_totals` (view) | invoice_id, total_cents | use this for every total |
 | `price_items` | id, sku, name, category, unit, price_cents, coverage, units_per_square | Summit Supply Co. |
