@@ -27,7 +27,7 @@ export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCou
       ),
     },
     { key: "location", header: "Location", className: "hidden lg:table-cell", mobile: "hidden", cell: (i) => <span className="text-ink-soft">{i.location}</span> },
-    { key: "onHand", header: "On hand", align: "right", mobile: "aside", cell: (i) => <span className={cn("font-semibold", i.low ? "text-wine" : "text-ink")}>{formatNumber(i.onHand)} {i.unit}</span> },
+    { key: "onHand", header: "On hand", align: "right", mobile: "aside", cell: (i) => <span data-item={i.itemId} data-onhand={i.onHand} className={cn("font-semibold", i.low ? "text-wine" : "text-ink")}>{formatNumber(i.onHand)} {i.unit}</span> },
     { key: "reorder", header: "Reorder at", align: "right", mobile: "meta", mobileLabel: "Reorder at", cell: (i) => formatNumber(i.reorderPoint) },
     {
       key: "cost",
