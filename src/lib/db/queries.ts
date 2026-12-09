@@ -14,7 +14,6 @@ import { addDays, daysBetween } from "@/lib/format";
 import { documentStatus, type DocStatus } from "@/lib/selectors";
 import {
   DEMO_TODAY,
-  DOC_TYPES,
   DOC_TYPE_LABELS,
   type Contractor,
   type DocType,
@@ -554,21 +553,21 @@ export function getContractorDocuments(db: Database, contractorId?: string): Con
      JOIN contractors c ON c.id = r.contractor_id
      LEFT JOIN contractor_documents d ON d.contractor_id = r.contractor_id AND d.doc_type = r.doc_type
      WHERE ($id IS NULL OR r.contractor_id = $id)
-     ORDER BY c.sort_order`,
+     ORDER BY c.sort_order,
+              CASE r.doc_type WHEN 'w9' THEN 1 WHEN 'coi' THEN 2 WHEN 'workers_comp' THEN 3 WHEN 'agreement' THEN 4 WHEN 'license' THEN 5 END`,
     { $id: contractorId },
   );
-  return rows
-    .map((r): ContractorDocRow => {
-      const missing = r.documentId === null;
-      return {
-        ...r,
-        isExemption: r.isExemption === 1,
-        label: r.isExemption === 1 ? "Workers' comp exemption" : DOC_TYPE_LABELS[r.docType],
-        status: missing ? "missing" : documentStatus(r.expiresOn),
-        daysLeft: r.expiresOn ? daysBetween(DEMO_TODAY, r.expiresOn) : null,
-      };
-    })
-    .sort((a, b) => (a.contractorName === b.contractorName ? DOC_TYPES.indexOf(a.docType) - DOC_TYPES.indexOf(b.docType) : 0));
+  // Ordered in SQL: contractors in their list order, then the document types in `DOC_TYPES` order.
+  return rows.map((r): ContractorDocRow => {
+    const missing = r.documentId === null;
+    return {
+      ...r,
+      isExemption: r.isExemption === 1,
+      label: r.isExemption === 1 ? "Workers' comp exemption" : DOC_TYPE_LABELS[r.docType],
+      status: missing ? "missing" : documentStatus(r.expiresOn),
+      daysLeft: r.expiresOn ? daysBetween(DEMO_TODAY, r.expiresOn) : null,
+    };
+  });
 }
 
 /** Documents that need attention: expiring soon, expired or missing. */
