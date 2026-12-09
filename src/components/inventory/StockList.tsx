@@ -15,6 +15,7 @@ export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCou
       key: "name",
       header: "Item",
       primary: true,
+      className: "whitespace-normal sm:w-[38%] lg:w-[31%]",
       cell: (i) => (
         <span id={i.id} className="scroll-mt-24 rounded">
           {i.name}
@@ -26,22 +27,24 @@ export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCou
         </span>
       ),
     },
-    { key: "location", header: "Location", className: "hidden lg:table-cell", mobile: "hidden", cell: (i) => <span className="text-ink-soft">{i.location}</span> },
-    { key: "onHand", header: "On hand", align: "right", mobile: "aside", cell: (i) => <span data-item={i.itemId} data-onhand={i.onHand} className={cn("font-semibold", i.low ? "text-wine" : "text-ink")}>{formatNumber(i.onHand)} {i.unit}</span> },
-    { key: "reorder", header: "Reorder at", align: "right", mobile: "meta", mobileLabel: "Reorder at", cell: (i) => formatNumber(i.reorderPoint) },
+    { key: "location", header: "Location", className: "hidden lg:table-cell lg:w-[10%]", mobile: "hidden", cell: (i) => <span className="text-ink-soft">{i.location}</span> },
+    { key: "onHand", header: "On hand", align: "right", className: "sm:w-[17%] lg:w-[13%]", mobile: "aside", cell: (i) => <span data-item={i.itemId} data-onhand={i.onHand} className={cn("font-semibold", i.low ? "text-wine" : "text-ink")}>{formatNumber(i.onHand)} {i.unit}</span> },
+    { key: "reorder", header: "Reorder at", align: "right", className: "sm:w-[14%] lg:w-[11%]", mobile: "meta", mobileLabel: "Reorder at", cell: (i) => formatNumber(i.reorderPoint) },
     {
       key: "cost",
       header: "Unit cost",
       align: "right",
+      className: "sm:w-[14%] lg:w-[11%]",
       mobile: "meta",
       mobileLabel: false,
       cell: (i) => (i.unitCostCents === null ? <Dot tone="gold">Not priced</Dot> : formatMoney(i.unitCostCents)),
     },
-    { key: "value", header: "Value", align: "right", mobile: "trailing", mobileLabel: false, cell: (i) => (i.unpriced ? <span className="text-ink-soft">{"–"}</span> : formatMoney(i.valueCents)) },
+    { key: "value", header: "Value", align: "right", className: "sm:w-[17%] sm:pr-6 lg:w-[13%] lg:pr-3", mobile: "trailing", mobileLabel: false, cell: (i) => (i.unpriced ? <span className="text-ink-soft">{"–"}</span> : formatMoney(i.valueCents)) },
     {
       key: "count",
       header: "",
       align: "right",
+      className: "hidden lg:table-cell lg:w-[11%]",
       mobile: "hidden",
       cell: (i) => (
         <Button size="sm" variant="secondary" onClick={() => onCount(i)} aria-label={`Count ${i.name}`}>Count</Button>
@@ -56,7 +59,7 @@ export function StockList({ items, onCount }: { items: InventoryItemRow[]; onCou
         const rows = items.filter((i) => i.category === c);
         return (
           <Card key={c} title={c} padding="none" className="overflow-hidden" action={<span className="pr-4 text-sm text-ink-soft sm:pr-6">{rows.length} {rows.length === 1 ? "item" : "items"}</span>}>
-            <DataTable caption={`${c} stock`} columns={columns} rows={rows} rowKey={(i) => i.itemId} />
+            <DataTable className="sm:[&_table]:table-fixed" caption={`${c} stock`} columns={columns} rows={rows} rowKey={(i) => i.itemId} />
           </Card>
         );
       })}
