@@ -29,13 +29,14 @@ const columns: Column<PmSummary>[] = [
     align: "right",
     cell: (p) => p.total,
   },
-  { key: "squares", header: "Squares", align: "right", cell: (p) => formatNumber(p.squares) },
-  { key: "avg", header: "Avg contract", align: "right", mobile: "trailing", mobileLabel: true, cell: (p) => formatMoney(avg(p), { cents: false }) },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (p) => formatNumber(p.squares) },
+  { key: "avg", header: "Avg contract", align: "right", mobile: "trailing", mobileLabel: "Avg", cell: (p) => formatMoney(avg(p), { cents: false }) },
   {
     key: "repair",
     header: "Repair share",
     align: "right",
     mobile: "meta",
+    mobileLabel: "Repairs",
     cell: (p) => (
       <Link href={jobsHref({ pm: p.pmId, type: "repair" })} className={LINK}>
         {formatPercent(p.total ? p.repair / p.total : 0)} <span className="text-ink-soft">({p.repair})</span>

@@ -26,6 +26,7 @@ const columns: Column<MonthProduction>[] = [
     key: "replace",
     header: "Replacements",
     align: "right",
+    mobileLabel: "Replace",
     cell: (m) => (
       <Link href={jobsHref({ month: m.month, type: "replace" })} className={LINK}>
         {m.replace}
@@ -36,13 +37,14 @@ const columns: Column<MonthProduction>[] = [
     key: "repair",
     header: "Repairs",
     align: "right",
+    mobileLabel: "Repair",
     cell: (m) => (
       <Link href={jobsHref({ month: m.month, type: "repair" })} className={LINK}>
         {m.repair}
       </Link>
     ),
   },
-  { key: "squares", header: "Squares", align: "right", cell: (m) => formatNumber(m.squares) },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (m) => formatNumber(m.squares) },
   { key: "contract", header: "Contract value", align: "right", cell: (m) => formatMoney(m.contractCents, { cents: false }) },
 ];
 

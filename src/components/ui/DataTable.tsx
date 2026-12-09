@@ -25,8 +25,11 @@ export interface Column<T> {
    * everything else is "meta". Right-aligned meta columns show their header as a label.
    */
   mobile?: MobileSlot;
-  /** Show the header before the value in the phone card. Default: right-aligned "meta" columns only. */
-  mobileLabel?: boolean;
+  /**
+   * Label shown before the value in the phone card: `true` for the header, or a shorter string.
+   * Default: right-aligned "meta" columns show their header.
+   */
+  mobileLabel?: boolean | string;
   className?: string;
 }
 
@@ -60,12 +63,15 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, caption, footer, 
   const slot = (c: Column<T>): MobileSlot => c.mobile ?? (c === defaultTrailing ? "trailing" : "meta");
   const inSlot = (s: MobileSlot) => others.filter((c) => slot(c) === s);
   const [titles, asides, metas, trailing] = [inSlot("title"), inSlot("aside"), inSlot("meta"), inSlot("trailing")];
-  const labelled = (c: Column<T>, row: T) => (
-    <>
-      {(c.mobileLabel ?? (c.align === "right" && slot(c) === "meta")) && <span className="font-normal text-ink-soft">{c.header} </span>}
-      {c.cell(row)}
-    </>
-  );
+  const labelled = (c: Column<T>, row: T) => {
+    const label = c.mobileLabel ?? (c.align === "right" && slot(c) === "meta");
+    return (
+      <>
+        {label && <span className="font-normal text-ink-soft">{label === true ? c.header : label} </span>}
+        {c.cell(row)}
+      </>
+    );
+  };
 
   if (!rows.length) {
     return <p className={cn("rounded-lg border border-dashed border-blush-deep px-4 py-8 text-center text-sm text-ink-soft", className)}>{empty ?? "Nothing to show."}</p>;

@@ -12,7 +12,7 @@ const insp = (midRoof: boolean, ladder: boolean, finalNote: string): InspectionR
   {
     type: "mid-roof",
     required: midRoof,
-    note: midRoof ? "Called in once underlayment and flashing are down, before shingles cover them." : "Not required. Photo documentation is accepted instead.",
+    note: midRoof ? "Called in once underlayment and flashing are down, before shingles cover them." : "Photo documentation is accepted instead.",
   },
   { type: "final", required: true, note: finalNote },
   {

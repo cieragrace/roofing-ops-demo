@@ -63,6 +63,7 @@ const coverageColumns: Column<PermitCoverageRow>[] = [
     key: "permitted",
     header: "Permits pulled",
     align: "right",
+    mobileLabel: "Permits",
     cell: (r) => (r.permitRequired ? r.permitted : <span className="text-ink-soft">Not required</span>),
   },
   { key: "finals", header: "Finals passed", align: "right", mobile: "trailing", mobileLabel: true, cell: (r) => r.finalsPassed },
