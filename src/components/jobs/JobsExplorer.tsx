@@ -8,8 +8,9 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { useQuery } from "@/lib/db/DemoDbProvider";
-import { getJobs, getMunicipalities, getPms, type JobFilter, type JobRow } from "@/lib/db/queries";
+import { getJobs, getMunicipalities, getPms, getPriceList, type JobFilter, type JobRow } from "@/lib/db/queries";
 import { formatDateShort, formatMoney, formatMonth, formatNumber } from "@/lib/format";
+import { isPeriodKey, periodLabel } from "@/lib/periods";
 import { isJobType, isMonthKey, isStage, jobsHref } from "@/lib/selectors";
 
 const columns: Column<JobRow>[] = [
@@ -45,7 +46,8 @@ const LABEL = "text-xs font-medium uppercase tracking-[0.14em] text-ink-soft";
 const SELECT = "mt-1 block h-11 w-full rounded-lg border border-blush-deep bg-cream px-3 text-[0.95rem] font-normal normal-case tracking-normal text-ink";
 
 /**
- * Job list filtered by ?pm= &type= &stage= &muni= &month=YYYY-MM (month built).
+ * Job list filtered by ?pm= &type= &stage= &muni= &month=YYYY-MM (month built),
+ * plus the report drill-downs ?sold= and ?built= (a period key) and ?shingle=.
  * Reads the URL with useSearchParams, so it must be rendered inside <Suspense>.
  */
 export function JobsExplorer() {
@@ -61,14 +63,24 @@ export function JobsExplorer() {
   const stage = params.get("stage");
   const muni = params.get("muni");
   const month = params.get("month");
+  const sold = params.get("sold");
+  const built = params.get("built");
+  const shingle = params.get("shingle");
+  const shingleName = useQuery((db) => getPriceList(db).find((p) => p.id === shingle)?.name ?? null, [shingle]);
   const filter: JobFilter = {
     pm: pm && pms.some((p) => p.id === pm) ? pm : null,
     type: isJobType(type) ? type : null,
     stage: isStage(stage) ? stage : null,
     muni: muni && munis.some((m) => m.id === muni) ? muni : null,
     month: isMonthKey(month) ? month : null,
+    sold: isPeriodKey(sold) ? sold : null,
+    built: isPeriodKey(built) ? built : null,
+    shingle: shingleName ? shingle : null,
   };
-  const rows = useQuery((db) => getJobs(db, filter), [filter.pm, filter.type, filter.stage, filter.muni, filter.month]);
+  const rows = useQuery(
+    (db) => getJobs(db, filter),
+    [filter.pm, filter.type, filter.stage, filter.muni, filter.month, filter.sold, filter.built, filter.shingle],
+  );
   const filtered = Object.values(filter).some(Boolean);
   const squares = rows.reduce((a, j) => a + j.squares, 0);
   const contract = rows.reduce((a, j) => a + j.contractCents, 0);
@@ -134,6 +146,9 @@ export function JobsExplorer() {
           <strong className="font-semibold text-ink">{formatMoney(contract, { cents: false })}</strong> contracted
         </span>
         {filter.month && <span>Built in {formatMonth(filter.month)}</span>}
+        {filter.sold && <span data-testid="filter-sold">Sold: {periodLabel(filter.sold)}</span>}
+        {filter.built && <span data-testid="filter-built">Built: {periodLabel(filter.built)}</span>}
+        {filter.shingle && <span>{shingleName}</span>}
         {filtered && (
           <Link href="/jobs/" replace scroll={false} className="font-medium text-wine hover:underline">
             Clear filters

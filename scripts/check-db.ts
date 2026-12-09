@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
-import { contractorDocuments, contractors, requiredDocuments, invoices, jobs, municipalities, permissions, pms, priceList, roles, users } from "../src/data";
+import { contractorDocuments, contractors, DEMO_TODAY, invoices, jobMeasurements, jobs, materialOrders, municipalities, permissions, pms, priceList, requiredDocuments, roles, users } from "../src/data";
+import { periodRange } from "../src/lib/periods";
+import * as so from "../src/lib/smart-order";
 import * as q from "../src/lib/db/queries";
 
 async function main() {
@@ -139,6 +141,141 @@ async function main() {
   assert.equal(docStatus("marigold-metal", "license"), undefined);
   assert.throws(() => db.run("INSERT INTO contractor_documents (contractor_id, doc_type, received_on, expires_on) VALUES ('marigold-metal', 'license', '2026-01-01', '2027-01-01')"));
   assert.throws(() => db.run("UPDATE contractor_documents SET expires_on = NULL WHERE doc_type = 'coi'"));
+  // ---- Smart Order rules (pure functions in src/lib/smart-order.ts).
+  // Bundles always round up; squares within 0.01 of a whole square stay clean.
+  assert.equal(so.bundlesForSquares(32.1, 3), 97);
+  assert.equal(so.bundlesForSquares(32, 3), 96);
+  assert.equal(so.bundlesForSquares(32.01, 3), 96);
+  assert.equal(so.bundlesForSquares(31.99, 3), 96);
+  assert.equal(so.bundlesForSquares(32.011, 3), 97);
+  assert.equal(so.bundlesForSquares(32.34, 3), 98);
+  assert.equal(so.bundlesForSquares(10.2, 4), 41);
+  assert.equal(so.bundlesForSquares(0, 3), 0);
+  assert.equal(so.bundlesForSquares(Number.NaN, 3), 0);
+  assert.equal(so.bundlesForSquares(-5, 3), 0);
+  // 30 sq + 10% is 33.000000000000004 in floating point: still 33 squares, 99 bundles.
+  assert.equal(so.orderSquaresFor(30, 10), 33);
+  assert.equal(so.bundlesForSquares(so.orderSquaresFor(30, 10), 3), 99);
+  // Waste by pitch band, and the steep-pitch switch at 7/12.
+  assert.deepEqual([4, 6, 7, 9, 10, 12].map(so.wastePctForPitch), [10, 10, 12, 12, 15, 15]);
+  assert.deepEqual([6, 7, 8].map(so.isSteep), [false, true, true]);
+
+  const roof: so.SmartOrderInput = {
+    squares: 28, pitch: 6, ridgeLf: 42, hipLf: 0, rakesLf: 96, eavesLf: 124, valleysLf: 24, stepFlashingLf: 16,
+    pipeBoots: 3, ventCount: 6, ventItemId: "box-vent", dripEdgeColor: "Charcoal", shingleId: "ridgeline-arch", shingleColor: "Onyx",
+    redeckSheets: 0, delivery: true, taxPct: 7.5,
+  };
+  const calc = so.buildSmartOrder(roof, priceList);
+  const qty = (o: so.SmartOrder, key: so.SmartOrderLineKey) => o.lines.find((l) => l.key === key)?.qty;
+  assert.equal(qty(calc, "shingles"), 93); // 28 x 1.10 = 30.8 sq x 3 = 92.4
+  assert.equal(qty(calc, "starter"), 3); // 220 LF / 105
+  assert.equal(qty(calc, "ridge-cap"), 2); // 42 LF / 25
+  assert.equal(qty(calc, "ice-water"), 5); // (124 x 2 + 24) / 66 = 4.12
+  assert.equal(qty(calc, "underlayment"), 3); // 28 sq / 10
+  assert.equal(qty(calc, "drip-edge"), 22); // 220 LF / 10
+  assert.equal(qty(calc, "step-flashing"), 1);
+  assert.equal(qty(calc, "coil-nails"), 2); // 28 sq / 16
+  assert.equal(qty(calc, "pipe-boots"), 3);
+  assert.equal(qty(calc, "vents"), 6);
+  assert.equal(qty(calc, "redeck"), undefined);
+  assert.equal(calc.lines.find((l) => l.key === "underlayment")?.itemId, "synthetic-underlay");
+  assert.equal(calc.steep, false);
+  // Totals are integer cents: materials, tax on materials, flat delivery.
+  const materials = calc.lines.reduce((n, l) => n + l.qty * l.unitCents, 0);
+  assert.equal(calc.totals.materialsCents, materials);
+  assert.equal(calc.totals.taxCents, Math.round(materials * 0.075));
+  assert.equal(calc.totals.deliveryCents, so.SMART_ORDER_RULES.deliveryFeeCents);
+  assert.equal(calc.totals.totalCents, materials + calc.totals.taxCents + calc.totals.deliveryCents);
+  assert.ok(Object.values(calc.totals).every(Number.isInteger));
+  assert.deepEqual(so.orderTotals([{ qty: 3, unitCents: 3333 }], 750, 0), { materialsCents: 9999, taxCents: 750, deliveryCents: 0, totalCents: 10749 });
+  // Pitch 8/12 switches the underlayment, raises the waste band and nothing else moves.
+  const steep = so.buildSmartOrder({ ...roof, pitch: 8 }, priceList);
+  const steepUnderlay = steep.lines.find((l) => l.key === "underlayment");
+  assert.equal(steepUnderlay?.itemId, "high-pitch-underlay");
+  assert.equal(steepUnderlay?.flag, "Auto-switched: steep pitch");
+  assert.equal(qty(steep, "shingles"), 95); // 28 x 1.12 = 31.36 sq x 3 = 94.08
+  assert.equal(qty(steep, "drip-edge"), 22);
+  // Will call has no delivery fee; an override is marked and can be undone; bad input never produces NaN.
+  assert.equal(so.buildSmartOrder({ ...roof, delivery: false }, priceList).totals.deliveryCents, 0);
+  const edited = so.buildSmartOrder(roof, priceList, { "coil-nails": 5, starter: 3 });
+  assert.equal(qty(edited, "coil-nails"), 5);
+  assert.deepEqual(edited.lines.filter((l) => l.edited).map((l) => l.key), ["coil-nails"]);
+  assert.equal(edited.totals.materialsCents - calc.totals.materialsCents, 3 * 4600);
+  const junk = so.buildSmartOrder({ ...roof, squares: Number.NaN, eavesLf: -40, rakesLf: Number.POSITIVE_INFINITY, pitch: 99, taxPct: -3 }, priceList, { vents: -2 });
+  assert.ok(junk.lines.every((l) => Number.isInteger(l.qty) && l.qty >= 0 && Number.isInteger(l.amountCents)));
+  assert.ok(Object.values(junk.totals).every((n) => Number.isInteger(n) && n >= 0));
+  assert.equal(so.buildSmartOrder({ ...roof, squares: 0, ridgeLf: 0, rakesLf: 0, eavesLf: 0, valleysLf: 0, stepFlashingLf: 0, pipeBoots: 0, ventCount: 0 }, priceList).totals.totalCents, 0);
+
+  // ---- Measurements and material orders in the database.
+  assert.equal(jobMeasurements.length, jobs.filter((j) => j.type === "replace").length);
+  assert.deepEqual(q.getJobMeasurements(db, jobMeasurements[0].jobId), jobMeasurements[0]);
+  assert.equal(q.getJobMeasurements(db, jobs.find((j) => j.type === "repair")!.id), undefined);
+  const orders = q.getMaterialOrders(db);
+  assert.equal(orders.length, materialOrders.length);
+  assert.deepEqual(new Set(orders.map((o) => o.status)), new Set(["draft", "ordered", "delivered"]));
+  for (const seed of materialOrders) {
+    const row = q.getMaterialOrder(db, seed.id);
+    assert.ok(row?.seeded);
+    assert.deepEqual(row.lines, seed.lines);
+    assert.deepEqual(
+      { materialsCents: row.materialsCents, taxCents: row.taxCents, deliveryCents: row.deliveryCents, totalCents: row.totalCents },
+      so.orderTotals(seed.lines, seed.taxBp, seed.deliveryFeeCents),
+    );
+    assert.equal(q.getMaterialOrders(db, { jobId: seed.jobId }).length, 1);
+  }
+  // Save: one draft order with a new id, its lines, the same totals as the form, linked to the job.
+  const orderJob = jobs.find((j) => j.type === "replace" && !materialOrders.some((o) => o.jobId === j.id))!;
+  const draft: q.MaterialOrderDraft = {
+    jobId: orderJob.id, customer: orderJob.customer, address: ` ${orderJob.address}, ${orderJob.town}, CO `, delivery: true, deliveryDate: DEMO_TODAY,
+    instructions: "", crewNotes: "", notes: "Check save", squares: roof.squares, pitch: roof.pitch, wastePct: edited.wastePct,
+    ridgeLf: roof.ridgeLf, hipLf: roof.hipLf, rakesLf: roof.rakesLf, eavesLf: roof.eavesLf, valleysLf: roof.valleysLf, stepFlashingLf: roof.stepFlashingLf,
+    taxBp: edited.taxBp, deliveryFeeCents: edited.deliveryFeeCents, lines: so.toOrderLines(edited.lines),
+  };
+  const savedId = q.saveMaterialOrder(db, draft);
+  assert.equal(savedId, String(7001 + materialOrders.length));
+  const saved = q.getMaterialOrder(db, savedId)!;
+  assert.equal(saved.status, "draft");
+  assert.equal(saved.seeded, false);
+  assert.equal(saved.number, `MO-${savedId}`);
+  assert.equal(saved.jobNumber, orderJob.number);
+  assert.equal(saved.address, `${orderJob.address}, ${orderJob.town}, CO`);
+  assert.equal(saved.lines.length, edited.lines.length);
+  assert.equal(saved.totalCents, edited.totals.totalCents);
+  assert.equal(saved.lines.filter((l) => l.edited).length, 1);
+  assert.equal(q.getMaterialOrders(db)[0].id, savedId);
+  assert.equal(q.getMaterialOrders(db, { jobId: orderJob.id }).length, 1);
+  assert.equal(q.saveMaterialOrder(db, { ...draft, jobId: null }), String(7002 + materialOrders.length));
+  // A failed save leaves nothing behind.
+  assert.throws(() => q.saveMaterialOrder(db, { ...draft, lines: [] }));
+  assert.throws(() => q.saveMaterialOrder(db, { ...draft, jobId: "no-such-job" }));
+  assert.throws(() => q.saveMaterialOrder(db, { ...draft, lines: [{ ...draft.lines[0], itemId: "no-such-item" }] }));
+  assert.equal(q.getMaterialOrders(db).length, materialOrders.length + 2);
+  assert.throws(() => db.run("UPDATE material_orders SET delivery = 0 WHERE id = $id", { $id: savedId }), "will call cannot carry a delivery fee");
+
+  // ---- Production summary: periods, drill-down filters and totals agree.
+  const soldOn = (j: (typeof jobs)[number]) => j.stageDates.sold as string;
+  for (const period of ["ytd", "q1", "q2", "q3", "q4", "2026-07"]) {
+    const { from, to } = periodRange(period);
+    const rows = q.getProductionSummary(db, from, to);
+    assert.equal(rows.length, pms.length);
+    const builtJobs = jobs.filter((j) => j.stageDates.built && j.stageDates.built >= from && j.stageDates.built <= to);
+    assert.equal(rows.reduce((a, r) => a + r.sold, 0), jobs.filter((j) => soldOn(j) >= from && soldOn(j) <= to).length);
+    assert.equal(rows.reduce((a, r) => a + r.built, 0), builtJobs.length);
+    assert.equal(rows.reduce((a, r) => a + r.revenueBuiltCents, 0), builtJobs.reduce((a, j) => a + j.contractCents, 0));
+    assert.ok(rows.every((r) => r.builtReplace + r.builtRepair === r.built));
+    // Each tile and table cell links to a job list of exactly that size.
+    assert.equal(q.getJobs(db, { sold: period }).length, rows.reduce((a, r) => a + r.sold, 0));
+    assert.equal(q.getJobs(db, { built: period }).length, builtJobs.length);
+    assert.equal(q.getJobs(db, { built: period, type: "repair" }).length, rows.reduce((a, r) => a + r.builtRepair, 0));
+    for (const r of rows) assert.equal(q.getJobs(db, { built: period, pm: r.pmId }).length, r.built);
+    for (const b of q.getBuiltByShingle(db, from, to)) assert.equal(q.getJobs(db, { built: period, shingle: b.id }).length, b.count);
+    for (const b of q.getBuiltByMunicipality(db, from, to)) assert.equal(q.getJobs(db, { built: period, muni: b.id }).length, b.count);
+    assert.equal(q.getBuiltByShingle(db, from, to).reduce((a, b) => a + b.count, 0), builtJobs.length);
+  }
+  const byMonth = q.getSoldBuiltByMonth(db);
+  assert.equal(byMonth.reduce((a, m) => a + m.sold, 0), jobs.length);
+  assert.equal(byMonth.reduce((a, m) => a + m.built, 0), jobs.filter((j) => j.stageDates.built).length);
+  assert.equal(q.getJobs(db, { sold: "not-a-period" }).length, jobs.length);
 
   console.log(`db:check passed (${after.count} invoices, ${after.dueCount} due, ${stats.roofs} jobs)`);
   db.close();

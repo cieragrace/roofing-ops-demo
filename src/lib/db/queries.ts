@@ -24,7 +24,11 @@ import {
   type Invoice,
   type InvoiceLine,
   type Job,
+  type JobMeasurements,
   type JobType,
+  type MaterialOrder,
+  type MaterialOrderLine,
+  type MaterialOrderStatus,
   type Municipality,
   type Permission,
   type PermissionId,
@@ -36,6 +40,8 @@ import {
   type Stage,
   type User,
 } from "@/data/types";
+import { isPeriodKey, periodRange } from "@/lib/periods";
+import { orderTotals, type OrderTotals } from "@/lib/smart-order";
 
 type Params = Record<`$${string}`, SqlValue | undefined>;
 
@@ -85,6 +91,12 @@ export interface JobFilter {
   muni?: string | null;
   /** Month the roof was built, "YYYY-MM". */
   month?: string | null;
+  /** Period the job was sold in: "ytd", "q1" to "q4" or "YYYY-MM" (see src/lib/periods.ts). */
+  sold?: string | null;
+  /** Period the roof was built in, same keys as `sold`. */
+  built?: string | null;
+  /** Price-list id of the shingle line. */
+  shingle?: string | null;
 }
 
 /** A job plus the names most lists need. */
@@ -102,10 +114,22 @@ const JOB_WHERE = `
   AND ($muni IS NULL OR j.muni_id = $muni)
   AND ($month IS NULL OR EXISTS (
         SELECT 1 FROM job_stage_events b
-        WHERE b.job_id = j.id AND b.stage = 'built' AND substr(b.reached_on, 1, 7) = $month))`;
+        WHERE b.job_id = j.id AND b.stage = 'built' AND substr(b.reached_on, 1, 7) = $month))
+  AND ($shingle IS NULL OR j.shingle_item_id = $shingle)
+  AND ($soldFrom IS NULL OR EXISTS (
+        SELECT 1 FROM job_stage_events s
+        WHERE s.job_id = j.id AND s.stage = 'sold' AND s.reached_on BETWEEN $soldFrom AND $soldTo))
+  AND ($builtFrom IS NULL OR EXISTS (
+        SELECT 1 FROM job_stage_events b
+        WHERE b.job_id = j.id AND b.stage = 'built' AND b.reached_on BETWEEN $builtFrom AND $builtTo))`;
 
 function jobParams(filter: JobFilter, id?: string): Params {
-  return { $id: id, $pm: filter.pm, $type: filter.type, $stage: filter.stage, $muni: filter.muni, $month: filter.month };
+  const sold = isPeriodKey(filter.sold) ? periodRange(filter.sold) : null;
+  const built = isPeriodKey(filter.built) ? periodRange(filter.built) : null;
+  return {
+    $id: id, $pm: filter.pm, $type: filter.type, $stage: filter.stage, $muni: filter.muni, $month: filter.month, $shingle: filter.shingle,
+    $soldFrom: sold?.from, $soldTo: sold?.to, $builtFrom: built?.from, $builtTo: built?.to,
+  };
 }
 
 function loadJobs(db: Database, filter: JobFilter, id?: string): JobRow[] {
@@ -902,4 +926,227 @@ export function markDocumentReceived(db: Database, contractorId: string, docType
       $reference: `${{ w9: "W9", coi: "POL-DEMO-GL", workers_comp: "POL-DEMO-WC", agreement: "AGR-DEMO", license: "DEMO-CO-CTR" }[docType]}-${stamp}`,
     },
   );
+}
+/* ============================================================= Production */
+
+/** One project manager's production in a date range. */
+export interface PmProductionRow {
+  pmId: string;
+  name: string;
+  firstName: string;
+  /** Jobs sold in the range. */
+  sold: number;
+  /** Roofs built in the range, and the split of those. */
+  built: number;
+  builtReplace: number;
+  builtRepair: number;
+  squaresBuilt: number;
+  /** Contract value of the roofs built in the range. */
+  revenueBuiltCents: number;
+}
+
+/** Sold and built per project manager between two ISO dates (inclusive). Every PM gets a row. */
+export function getProductionSummary(db: Database, from: string, to: string): PmProductionRow[] {
+  return all<PmProductionRow>(
+    db,
+    `SELECT p.id AS pmId, p.name, p.first_name AS firstName,
+            COALESCE(s.sold, 0) AS sold,
+            COALESCE(b.built, 0) AS built,
+            COALESCE(b.builtReplace, 0) AS builtReplace,
+            COALESCE(b.builtRepair, 0) AS builtRepair,
+            COALESCE(b.squaresBuilt, 0) AS squaresBuilt,
+            COALESCE(b.revenueBuiltCents, 0) AS revenueBuiltCents
+     FROM pms p
+     LEFT JOIN (
+       SELECT j.pm_id AS pmId, COUNT(*) AS sold
+       FROM job_stage_events e JOIN jobs j ON j.id = e.job_id
+       WHERE e.stage = 'sold' AND e.reached_on BETWEEN $from AND $to
+       GROUP BY j.pm_id) s ON s.pmId = p.id
+     LEFT JOIN (
+       SELECT j.pm_id AS pmId, COUNT(*) AS built,
+              SUM(j.type = 'replace') AS builtReplace, SUM(j.type = 'repair') AS builtRepair,
+              SUM(j.squares) AS squaresBuilt, SUM(j.contract_cents) AS revenueBuiltCents
+       FROM job_stage_events e JOIN jobs j ON j.id = e.job_id
+       WHERE e.stage = 'built' AND e.reached_on BETWEEN $from AND $to
+       GROUP BY j.pm_id) b ON b.pmId = p.id
+     ORDER BY p.sort_order`,
+    { $from: from, $to: to },
+  );
+}
+
+export interface SoldBuiltMonth {
+  /** "YYYY-MM" */
+  month: string;
+  sold: number;
+  built: number;
+}
+
+/** Jobs sold and roofs built per calendar month. Months with neither are absent. */
+export function getSoldBuiltByMonth(db: Database): SoldBuiltMonth[] {
+  return all<SoldBuiltMonth>(
+    db,
+    `SELECT substr(reached_on, 1, 7) AS month,
+            SUM(stage = 'sold') AS sold,
+            SUM(stage = 'built') AS built
+     FROM job_stage_events
+     WHERE stage IN ('sold', 'built')
+     GROUP BY month
+     ORDER BY month`,
+  );
+}
+
+export interface ProductionBreakdownRow {
+  id: string;
+  label: string;
+  count: number;
+  squares: number;
+}
+
+/** Roofs built in a date range by shingle line, most first. */
+export function getBuiltByShingle(db: Database, from: string, to: string): ProductionBreakdownRow[] {
+  return all<ProductionBreakdownRow>(
+    db,
+    `SELECT pi.id, pi.name AS label, COUNT(*) AS count, SUM(j.squares) AS squares
+     FROM job_stage_events e
+     JOIN jobs j ON j.id = e.job_id
+     JOIN price_items pi ON pi.id = j.shingle_item_id
+     WHERE e.stage = 'built' AND e.reached_on BETWEEN $from AND $to
+     GROUP BY pi.id
+     ORDER BY count DESC, pi.sort_order`,
+    { $from: from, $to: to },
+  );
+}
+
+/** Roofs built in a date range by municipality, most first. */
+export function getBuiltByMunicipality(db: Database, from: string, to: string): ProductionBreakdownRow[] {
+  return all<ProductionBreakdownRow>(
+    db,
+    `SELECT m.id, m.name AS label, COUNT(*) AS count, SUM(j.squares) AS squares
+     FROM job_stage_events e
+     JOIN jobs j ON j.id = e.job_id
+     JOIN municipalities m ON m.id = j.muni_id
+     WHERE e.stage = 'built' AND e.reached_on BETWEEN $from AND $to
+     GROUP BY m.id
+     ORDER BY count DESC, m.name`,
+    { $from: from, $to: to },
+  );
+}
+
+/* =========================================================== Smart orders */
+
+/** The roof take-off for a job, if one is on file (replacements only). */
+export function getJobMeasurements(db: Database, jobId: string): JobMeasurements | undefined {
+  return one<JobMeasurements>(
+    db,
+    `SELECT job_id AS jobId, pitch, ridge_lf AS ridgeLf, hip_lf AS hipLf, rakes_lf AS rakesLf, eaves_lf AS eavesLf,
+            valleys_lf AS valleysLf, step_flashing_lf AS stepFlashingLf, pipe_boots AS pipeBoots, vents
+     FROM job_measurements WHERE job_id = $id`,
+    { $id: jobId },
+  );
+}
+
+/** A material order with its lines, job number and totals in integer cents. */
+export interface MaterialOrderRow extends MaterialOrder, OrderTotals {
+  jobNumber: string | null;
+  lineCount: number;
+  /** True for the sample orders in the seed; false for orders saved this session. */
+  seeded: boolean;
+}
+
+function loadMaterialOrders(db: Database, filter: { id?: string | null; jobId?: string | null }): MaterialOrderRow[] {
+  const params = { $id: filter.id, $jobId: filter.jobId };
+  type Raw = Omit<MaterialOrderRow, "lines" | "delivery" | "seeded" | keyof OrderTotals> & { delivery: number; seeded: number; status: MaterialOrderStatus };
+  const orders = all<Raw>(
+    db,
+    `SELECT o.id, o.number, o.job_id AS jobId, j.number AS jobNumber, o.customer, o.address, o.status,
+            o.created_on AS createdOn, o.delivery, o.delivery_date AS deliveryDate, o.instructions,
+            o.crew_notes AS crewNotes, o.notes, o.squares, o.pitch, o.waste_pct AS wastePct,
+            o.ridge_lf AS ridgeLf, o.hip_lf AS hipLf, o.rakes_lf AS rakesLf, o.eaves_lf AS eavesLf,
+            o.valleys_lf AS valleysLf, o.step_flashing_lf AS stepFlashingLf,
+            o.tax_bp AS taxBp, o.delivery_fee_cents AS deliveryFeeCents, o.seeded,
+            COALESCE(t.line_count, 0) AS lineCount
+     FROM material_orders o
+     LEFT JOIN jobs j ON j.id = o.job_id
+     LEFT JOIN material_order_totals t ON t.order_id = o.id
+     WHERE ($id IS NULL OR o.id = $id) AND ($jobId IS NULL OR o.job_id = $jobId)
+     ORDER BY CAST(o.id AS INTEGER) DESC`,
+    params,
+  );
+  const lines = all<Omit<MaterialOrderLine, "edited"> & { orderId: string; edited: number }>(
+    db,
+    `SELECT l.order_id AS orderId, l.item_id AS itemId, l.description, pi.category, l.basis, l.qty, l.unit,
+            l.unit_cents AS unitCents, l.edited
+     FROM material_order_lines l
+     JOIN material_orders o ON o.id = l.order_id
+     JOIN price_items pi ON pi.id = l.item_id
+     WHERE ($id IS NULL OR o.id = $id) AND ($jobId IS NULL OR o.job_id = $jobId)
+     ORDER BY l.order_id, l.position`,
+    params,
+  );
+  const byOrder = new Map<string, MaterialOrderLine[]>();
+  for (const { orderId, edited, ...line } of lines) {
+    const list = byOrder.get(orderId) ?? [];
+    list.push({ ...line, edited: edited === 1 });
+    byOrder.set(orderId, list);
+  }
+  return orders.map((o) => {
+    const orderLines = byOrder.get(o.id) ?? [];
+    // Same rounding as the form: totals always come from orderTotals().
+    return { ...o, delivery: o.delivery === 1, seeded: o.seeded === 1, lines: orderLines, ...orderTotals(orderLines, o.taxBp, o.deliveryFeeCents) };
+  });
+}
+
+/** Material orders, newest first, optionally for one job. */
+export function getMaterialOrders(db: Database, filter: { jobId?: string | null } = {}): MaterialOrderRow[] {
+  return loadMaterialOrders(db, filter);
+}
+
+export function getMaterialOrder(db: Database, id: string): MaterialOrderRow | undefined {
+  return loadMaterialOrders(db, { id })[0];
+}
+
+/** What the Smart Order form saves. The id, number, status and date are assigned here. */
+export type MaterialOrderDraft = Omit<MaterialOrder, "id" | "number" | "status" | "createdOn">;
+
+/**
+ * INSERT one draft order and its lines in a transaction, and return the new id.
+ * Lines without a quantity are skipped; an order with no lines is rejected.
+ */
+export function saveMaterialOrder(db: Database, draft: MaterialOrderDraft): string {
+  const lines = draft.lines.filter((l) => Number.isInteger(l.qty) && l.qty > 0);
+  if (!lines.length) throw new Error("A material order needs at least one line with a quantity.");
+  db.run("BEGIN");
+  try {
+    const next = one<{ id: number }>(db, "SELECT COALESCE(MAX(CAST(id AS INTEGER)), 7000) + 1 AS id FROM material_orders");
+    const id = String(next?.id ?? 7001);
+    exec(
+      db,
+      `INSERT INTO material_orders
+         (id, number, job_id, customer, address, status, created_on, delivery, delivery_date, instructions, crew_notes, notes,
+          squares, pitch, waste_pct, ridge_lf, hip_lf, rakes_lf, eaves_lf, valleys_lf, step_flashing_lf, tax_bp, delivery_fee_cents, seeded)
+       VALUES
+         ($id, $number, $jobId, $customer, $address, 'draft', $today, $delivery, $deliveryDate, $instructions, $crewNotes, $notes,
+          $squares, $pitch, $wastePct, $ridgeLf, $hipLf, $rakesLf, $eavesLf, $valleysLf, $stepFlashingLf, $taxBp, $deliveryFeeCents, 0)`,
+      {
+        $id: id, $number: `MO-${id}`, $jobId: draft.jobId, $customer: draft.customer.trim(), $address: draft.address.trim(), $today: DEMO_TODAY,
+        $delivery: draft.delivery ? 1 : 0, $deliveryDate: draft.deliveryDate, $instructions: draft.instructions.trim(),
+        $crewNotes: draft.crewNotes.trim(), $notes: draft.notes.trim(), $squares: draft.squares, $pitch: draft.pitch, $wastePct: draft.wastePct,
+        $ridgeLf: draft.ridgeLf, $hipLf: draft.hipLf, $rakesLf: draft.rakesLf, $eavesLf: draft.eavesLf, $valleysLf: draft.valleysLf,
+        $stepFlashingLf: draft.stepFlashingLf, $taxBp: draft.taxBp, $deliveryFeeCents: draft.delivery ? draft.deliveryFeeCents : 0,
+      },
+    );
+    lines.forEach((l, i) =>
+      exec(
+        db,
+        `INSERT INTO material_order_lines (order_id, position, item_id, description, basis, qty, unit, unit_cents, edited)
+         VALUES ($orderId, $position, $itemId, $description, $basis, $qty, $unit, $unitCents, $edited)`,
+        { $orderId: id, $position: i + 1, $itemId: l.itemId, $description: l.description, $basis: l.basis, $qty: l.qty, $unit: l.unit, $unitCents: l.unitCents, $edited: l.edited ? 1 : 0 },
+      ),
+    );
+    db.run("COMMIT");
+    return id;
+  } catch (err) {
+    db.run("ROLLBACK");
+    throw err;
+  }
 }

@@ -22,6 +22,7 @@ const rows: Row[] = [
   ["ice-water", "SS-2020", "Ice and Water Shield", "Underlayment", "roll", 7400, "2 squares per roll"],
   ["ice-water-ht", "SS-2030", "High-Temp Ice and Water Shield", "Underlayment", "roll", 11800, "2 squares per roll"],
   ["felt-30", "SS-2040", "No. 30 Roofing Felt", "Underlayment", "roll", 3100, "2 squares per roll"],
+  ["high-pitch-underlay", "SS-2050", "High-Pitch Underlayment", "Underlayment", "roll", 12600, "10 squares per roll"],
   ["ridge-vent", "SS-3010", "Ridge Vent, 4 ft Section", "Ventilation", "each", 1150, "4 linear ft"],
   ["box-vent", "SS-3020", "Low-Profile Box Vent", "Ventilation", "each", 1900],
   ["turbine-vent", "SS-3030", "Turbine Vent, 12 in", "Ventilation", "each", 5800],
@@ -57,7 +58,7 @@ export const priceList: PriceItem[] = rows.map(
 // [onHand, reorderPoint, location] per item, same order as `rows`.
 const stock: [number, number, string][] = [
   [412, 150, "Bay A1"], [96, 120, "Bay A2"], [58, 40, "Bay A3"], [44, 30, "Bay A4"], [27, 30, "Bay A4"],
-  [38, 20, "Bay B1"], [22, 24, "Bay B1"], [14, 8, "Bay B2"], [31, 12, "Bay B2"],
+  [38, 20, "Bay B1"], [22, 24, "Bay B1"], [14, 8, "Bay B2"], [31, 12, "Bay B2"], [16, 6, "Bay B3"],
   [120, 60, "Bay C1"], [46, 24, "Bay C1"], [6, 4, "Bay C2"], [88, 40, "Bay C2"],
   [240, 100, "Rack D1"], [18, 10, "Rack D1"], [35, 16, "Rack D2"], [12, 16, "Rack D2"],
   [140, 60, "Bin E1"], [9, 12, "Bin E1"], [5, 4, "Bin E2"],

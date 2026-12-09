@@ -15,6 +15,9 @@ export function jobsHref(filter: JobFilter = {}): string {
   if (filter.stage) q.set("stage", filter.stage);
   if (filter.muni) q.set("muni", filter.muni);
   if (filter.month) q.set("month", filter.month);
+  if (filter.sold) q.set("sold", filter.sold);
+  if (filter.built) q.set("built", filter.built);
+  if (filter.shingle) q.set("shingle", filter.shingle);
   const s = q.toString();
   return s ? `/jobs/?${s}` : "/jobs/";
 }
@@ -38,6 +41,22 @@ export function daysInStage(job: Pick<Job, "stageDates">, stage: Stage, today: I
   const next = STAGES[STAGES.indexOf(stage) + 1];
   if (!entered || !next) return null;
   return daysBetween(entered, job.stageDates[next] ?? today);
+}
+
+/* ---------- Material orders ---------- */
+
+/**
+ * Link to a printed material order. Seeded orders have a page of their own in the
+ * static export; orders saved in the session exist only in the browser, so they
+ * open through the query-string route.
+ */
+export function orderHref(order: { id: string; seeded: boolean }): string {
+  return order.seeded ? `/orders/${order.id}/` : `/orders/view/?id=${order.id}`;
+}
+
+/** Link to the production summary for a period ("ytd" is the default and stays out of the URL). */
+export function productionHref(period?: string | null): string {
+  return period && period !== "ytd" ? `/production/?period=${period}` : "/production/";
 }
 
 /* ---------- Invoices ---------- */

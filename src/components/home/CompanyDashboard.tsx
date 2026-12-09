@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
 import { StatTile } from "@/components/ui/StatTile";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import { getCompanyStats, getPmProductionSummary } from "@/lib/db/queries";
@@ -51,64 +52,76 @@ export function CompanyDashboard() {
         <Legend />
       </div>
 
-      <h2 className="mt-6 font-sans text-sm font-medium text-chart-ink">Jobs by project manager</h2>
+      {/* Chart with two quick actions. Under 1024px the buttons sit side by side above the chart;
+          from 1024px they stack in a narrow column to its right. */}
+      <div className="mt-5 grid gap-x-8 gap-y-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_11.5rem]">
+        <div className="grid grid-cols-2 gap-3 lg:order-2 lg:grid-cols-1 lg:content-start lg:pt-8">
+          <ButtonLink href="/production/" variant="secondary">
+            Production
+          </ButtonLink>
+          <ButtonLink href="/orders/new/">New Smart Order</ButtonLink>
+        </div>
+        <div className="min-w-0 lg:order-1">
+          <h2 className="font-sans text-sm font-medium text-chart-ink">Jobs by project manager</h2>
 
-      {/* Columns, 640px and up */}
-      <div className="mt-3 hidden grid-cols-8 gap-2 sm:grid lg:gap-4">
-        {rows.map((r) => (
-          <div key={r.pmId} className="min-w-0">
-            <div className="flex h-52 items-end justify-center gap-1.5 border-b border-chart-line lg:h-60 lg:gap-2">
-              {(["replace", "repair"] as const).map((type) => (
+          {/* Columns, 640px and up */}
+          <div className="mt-3 hidden grid-cols-8 gap-2 sm:grid lg:gap-4">
+            {rows.map((r) => (
+              <div key={r.pmId} className="min-w-0">
+                <div className="flex h-52 items-end justify-center gap-1.5 border-b border-chart-line lg:h-60 lg:gap-2">
+                  {(["replace", "repair"] as const).map((type) => (
+                    <Link
+                      key={type}
+                      href={jobsHref({ pm: r.pmId, type })}
+                      aria-label={`${r.name}: ${r[type]} ${type === "replace" ? "replacements" : "repairs"}`}
+                      className="group flex h-full w-7 flex-col items-center justify-end rounded-t md:w-9 lg:w-11"
+                    >
+                      <span className="tabular mb-1 text-sm font-medium text-chart-ink">{r[type]}</span>
+                      <span
+                        className={`block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80 ${type === "replace" ? "bg-chart-replace" : "bg-chart-repair"}`}
+                        style={{ height: `calc((100% - 1.75rem) * ${r[type] / max})` }}
+                      />
+                    </Link>
+                  ))}
+                </div>
                 <Link
-                  key={type}
-                  href={jobsHref({ pm: r.pmId, type })}
-                  aria-label={`${r.name}: ${r[type]} ${type === "replace" ? "replacements" : "repairs"}`}
-                  className="group flex h-full w-7 flex-col items-center justify-end rounded-t md:w-9 lg:w-11"
+                  href={jobsHref({ pm: r.pmId })}
+                  className="mt-2 block truncate rounded text-center text-xs text-chart-ink hover:text-wine hover:underline md:text-sm"
                 >
-                  <span className="tabular mb-1 text-sm font-medium text-chart-ink">{r[type]}</span>
-                  <span
-                    className={`block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80 ${type === "replace" ? "bg-chart-replace" : "bg-chart-repair"}`}
-                    style={{ height: `calc((100% - 1.75rem) * ${r[type] / max})` }}
-                  />
+                  {r.firstName}
                 </Link>
-              ))}
-            </div>
-            <Link
-              href={jobsHref({ pm: r.pmId })}
-              className="mt-2 block truncate rounded text-center text-xs text-chart-ink hover:text-wine hover:underline md:text-sm"
-            >
-              {r.firstName}
-            </Link>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Rows, under 640px: same data, bars run sideways so labels stay readable */}
-      <ul className="mt-3 space-y-2.5 sm:hidden">
-        {rows.map((r) => (
-          <li key={r.pmId} className="grid grid-cols-[4.75rem_1fr] items-center gap-x-3">
-            <Link href={jobsHref({ pm: r.pmId })} className="truncate rounded text-sm text-chart-ink">
-              {r.firstName}
-            </Link>
-            <div className="border-l border-chart-line">
-              {(["replace", "repair"] as const).map((type) => (
-                <Link
-                  key={type}
-                  href={jobsHref({ pm: r.pmId, type })}
-                  aria-label={`${r.name}: ${r[type]} ${type === "replace" ? "replacements" : "repairs"}`}
-                  className="flex h-5 items-center gap-2"
-                >
-                  <span
-                    className={`block h-3 rounded-r-[3px] ${type === "replace" ? "bg-chart-replace" : "bg-chart-repair"}`}
-                    style={{ width: `calc((100% - 1.75rem) * ${r[type] / max})` }}
-                  />
-                  <span className="tabular text-xs font-medium text-chart-ink">{r[type]}</span>
+          {/* Rows, under 640px: same data, bars run sideways so labels stay readable */}
+          <ul className="mt-3 space-y-2.5 sm:hidden">
+            {rows.map((r) => (
+              <li key={r.pmId} className="grid grid-cols-[4.75rem_1fr] items-center gap-x-3">
+                <Link href={jobsHref({ pm: r.pmId })} className="truncate rounded text-sm text-chart-ink">
+                  {r.firstName}
                 </Link>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+                <div className="border-l border-chart-line">
+                  {(["replace", "repair"] as const).map((type) => (
+                    <Link
+                      key={type}
+                      href={jobsHref({ pm: r.pmId, type })}
+                      aria-label={`${r.name}: ${r[type]} ${type === "replace" ? "replacements" : "repairs"}`}
+                      className="flex h-5 items-center gap-2"
+                    >
+                      <span
+                        className={`block h-3 rounded-r-[3px] ${type === "replace" ? "bg-chart-replace" : "bg-chart-repair"}`}
+                        style={{ width: `calc((100% - 1.75rem) * ${r[type] / max})` }}
+                      />
+                      <span className="tabular text-xs font-medium text-chart-ink">{r[type]}</span>
+                    </Link>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 md:grid-cols-4 lg:gap-4">
         <StatTile
