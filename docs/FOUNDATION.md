@@ -27,14 +27,16 @@ npm run db:check         # smoke test: every query and write, run in Node
 | `src/store/demo-store.tsx` | `useDemoStore()`: the in-session actions |
 | `src/lib/format.ts` | Money, date, number formatters |
 | `src/lib/selectors.ts` | Row-level helpers: `jobsHref`, statuses, aging, `licenseStatus` |
-| `src/lib/sections.ts` | The 8 sections (home tiles + menu) |
+| `src/lib/sections.ts` | The 10 sections (home tiles + menu) |
+| `src/lib/smart-order.ts` | Smart Order quantity rules and totals. Pure functions, shared by the form, the seed and `check-db` |
+| `src/lib/periods.ts` | Report periods: `ytd`, `q1` to `q4`, `YYYY-MM` -> date range and label |
 | `src/components/shell/*` | `Shell` (banner, top bar, menu), `PageHeader`, `Logo`, `SectionIcon` |
 | `src/components/ui/*` | UI kit (below) |
 | `src/components/home/*`, `src/components/jobs/*`, `src/app/jobs/*` | Dashboard and Jobs (foundation-owned) |
 
 ## Data layer
 
-**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 131 KB) ->
+**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 152 KB) ->
 fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> queried through
 `src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
 the pristine file; that is the reset. There is no localStorage.
@@ -66,6 +68,10 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `inspection_requirements` | (muni_id, type), required, note | mid-roof / final / ladder |
 | `inspections` | id, muni_id, job_id, inspector_id, type, date, result, note | the inspection log |
 | `roles`, `permissions`, `role_permissions`, `users` | | permission matrix is `role_permissions` |
+| `job_measurements` | job_id, pitch, ridge_lf, hip_lf, rakes_lf, eaves_lf, valleys_lf, step_flashing_lf, pipe_boots, vents | roof take-off, replacement jobs only |
+| `material_orders` | id, number, job_id (nullable), customer, address, status, created_on, delivery, delivery_date, instructions, crew_notes, notes, squares, pitch, waste_pct, the six LF columns, tax_bp, delivery_fee_cents, seeded | CHECK: will call carries no delivery fee. `seeded = 0` for orders saved in the session |
+| `material_order_lines` | (order_id, position), item_id, description, basis, qty, unit, unit_cents, edited | FK to price_items; `basis` is the rule note |
+| `material_order_totals` (view) | order_id, line_count, materials_cents | tax and delivery are added by `orderTotals()` in the query layer |
 
 Money is INTEGER cents. Dates are ISO `YYYY-MM-DD` TEXT. "Overdue" is derived
 (`status = 'due' AND due_date < demo today`), never stored.
@@ -77,7 +83,7 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | Function | Returns |
 |---|---|
 | `getPms(db)` | `PM[]` |
-| `getJobs(db, { pm?, type?, stage?, muni?, month? })` | `JobRow[]` (Job + `pmName`, `muniName`, `shingleName`, `stageDates`), newest first. `month` = built month `YYYY-MM` |
+| `getJobs(db, { pm?, type?, stage?, muni?, month?, sold?, built?, shingle? })` | `JobRow[]` (Job + `pmName`, `muniName`, `shingleName`, `stageDates`), newest first. `month` = built month `YYYY-MM`. `sold` and `built` take a period key (`ytd`, `q1` to `q4`, `YYYY-MM`); `shingle` is a price-list id |
 | `getJob(db, id)` | `JobRow \| undefined` |
 | `getPmProductionSummary(db)` | `PmSummary[]`: per PM `replace`, `repair`, `total`, `squares`, `contractCents` |
 | `getCompanyStats(db)` | `{ roofs, pmCount, squares, replace, repair, contractCents }` |
@@ -100,7 +106,13 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getPermitCoverage(db)` | `PermitCoverageRow[]`: permits and finals per municipality, with `permitRequired` |
 | `getUsers(db)`, `getRoles(db)`, `getPermissions(db)` | users (with `roleName`), roles, permissions |
 | `getRolePermissions(db)` | `PermissionMatrix` (`Record<RoleId, PermissionId[]>`) |
+| `getProductionSummary(db, from, to)` | `PmProductionRow[]`: per PM `sold`, `built`, `builtReplace`, `builtRepair`, `squaresBuilt`, `revenueBuiltCents` in a date range |
+| `getSoldBuiltByMonth(db)` | `SoldBuiltMonth[]`: jobs sold and roofs built per month |
+| `getBuiltByShingle(db, from, to)`, `getBuiltByMunicipality(db, from, to)` | `ProductionBreakdownRow[]`: `id`, `label`, `count`, `squares` |
+| `getJobMeasurements(db, jobId)` | `JobMeasurements \| undefined` |
+| `getMaterialOrders(db, { jobId? })`, `getMaterialOrder(db, id)` | `MaterialOrderRow` (MaterialOrder + `lines`, `jobNumber`, `lineCount`, `seeded`, `materialsCents`, `taxCents`, `deliveryCents`, `totalCents`), newest first |
 | `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
+| `saveMaterialOrder(db, draft)` | write: INSERT one draft order and its lines in a transaction; returns the new id (`7005`..) |
 | `togglePermission(db, roleId, permissionId)` | write: INSERT or DELETE one `role_permissions` row |
 | `all<T>`, `one<T>`, `exec` | low-level helpers for new queries |
 
@@ -113,7 +125,7 @@ import { getInvoices } from "@/lib/db/queries";
 import { useDemoStore } from "@/store/demo-store";
 
 const rows = useQuery((db) => getInvoices(db, { contractorId }), [contractorId]); // sync, no loading state
-const { markInvoicePaid, togglePermission } = useDemoStore();                    // writes; every useQuery re-runs
+const { markInvoicePaid, togglePermission, saveMaterialOrder } = useDemoStore(); // writes; every useQuery re-runs
 ```
 
 `useQuery(fn, deps)` re-runs when `deps` change and after any write (a `version` counter bumps).
@@ -151,8 +163,22 @@ export default async function Page({ params }: PageProps<"/contractors/[id]">) {
 ```
 
 See `src/app/jobs/[id]/page.tsx` + `src/components/jobs/JobDetail.tsx` for the full pattern.
-URL ids: jobs `1001`.., invoices `4101`.., contractors / municipalities are slugs.
+URL ids: jobs `1001`.., invoices `4101`.., material orders `7001`.., contractors / municipalities are slugs.
+
+**Rows created in the session** have ids that do not exist at build time, so they cannot have a
+generated page. Material orders use two routes: `/orders/[id]/` for the seeded ones and
+`/orders/view/?id=` (read in Suspense) for the rest. Always link with `orderHref(order)` from
+`@/lib/selectors`, and navigate with `<Link>` or `router.push`: a full page load resets the database.
 Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app/jobs/page.tsx`).
+
+## Smart Order (`src/lib/smart-order.ts`, `src/components/orders/*`)
+
+`buildSmartOrder(input, prices, overrides)` returns the lines (each with `autoQty`, `qty`, `basis`,
+`edited`, an optional `flag`), the totals, the waste percent and `steep`. Constants are in
+`SMART_ORDER_RULES`. `orderTotals(lines, taxBp, deliveryFeeCents)` is the only place tax is
+rounded; the form, the seed and the query layer all call it. `MaterialOrderPaper` renders the
+printed form from a saved row or from an unsaved preview. Add a rule in the pure module first, then
+assert it in `scripts/check-db.ts`.
 
 ## Shell
 
@@ -197,7 +223,7 @@ Use `padding="none"` on the surrounding Card.
 ## Conventions
 
 - **Today is `DEMO_TODAY` ("2026-11-20").** Never `new Date()` or `Math.random()` in app code.
-- **Every count or total is a link** to its list: `jobsHref({ pm, type, stage, muni, month })`,
+- **Every count or total is a link** to its list: `jobsHref({ pm, type, stage, muni, month, sold, built, shingle })`, `productionHref(period)`, `orderHref(order)`,
   `/invoices/<id>/`, `/contractors/<id>/`, `/licensing/<id>/`, `/materials/#inv-<itemId>`.
 - **Colors are tokens only** (`globals.css` `@theme`): `wine`, `wine-dark`, `chart-replace`, `chart-repair`, `chart-ink`, `chart-line`,
   `gold`, `gold-deep`, `gold-soft`, `rose`, `rose-soft`, `blush`, `blush-deep`,
