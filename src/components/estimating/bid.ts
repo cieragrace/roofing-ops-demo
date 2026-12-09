@@ -3,6 +3,7 @@
 import { LABOR_RATES, PITCH_OPTIONS, REPAIR_ADD_ONS } from "@/data/rates";
 import type { PriceItem } from "@/data/types";
 import { lineTotalCents } from "@/lib/selectors";
+import { bundlesForSquares, orderSquaresFor } from "@/lib/smart-order";
 
 export type BidGroup = "Materials" | "Labor" | "Other";
 
@@ -49,6 +50,19 @@ export interface Bid {
 
 export const DEFAULT_TAX_RATE = 0.075;
 
+/** Units that read the same for one or many. */
+const INVARIANT_UNITS = new Set(["each", "linear ft", "flat"]);
+
+/** A unit after a quantity: "1 hour", "2 hours", "3 each", "10 linear ft". */
+export function unitLabel(unit: string, qty: number): string {
+  return qty === 1 || INVARIANT_UNITS.has(unit) ? unit : `${unit}s`;
+}
+
+/** A price beside its unit: "$85.00 each", "$95.00 per hour". */
+export function perUnitLabel(price: string, unit: string): string {
+  return unit === "each" ? `${price} each` : `${price} per ${unit}`;
+}
+
 const byId = (items: PriceItem[]) => new Map(items.map((p) => [p.id, p]));
 
 export interface ReplacementInput {
@@ -73,14 +87,15 @@ export function buildReplacement(input: ReplacementInput, prices: PriceItem[]): 
     if (item && qty > 0) lines.push({ id, group: "Materials", description, qty, unit: item.unit, unitCents: item.priceCents });
   };
   const sq = Math.max(0, input.squares);
-  const waste = 1 + input.wastePct / 100;
+  // The same rounding as Smart Order: 50 sq + 10% is 55 squares and 165 bundles, never 166 from float error.
+  const orderSquares = orderSquaresFor(sq, input.wastePct);
   const shingle = p.get(input.shingleId);
   const pitch = PITCH_OPTIONS.find((o) => o.id === input.pitchId) ?? PITCH_OPTIONS[0];
 
-  if (shingle) material(shingle.id, shingle.name, Math.ceil(sq * waste * (shingle.unitsPerSquare ?? 3)));
+  if (shingle) material(shingle.id, shingle.name, bundlesForSquares(orderSquares, shingle.unitsPerSquare ?? 3));
   material("hip-ridge-cap", "Hip and Ridge Cap Shingles", Math.ceil(sq / 5));
   material("starter-strip", "Starter Strip Shingles", Math.ceil(sq / 5));
-  material("synthetic-underlay", "Synthetic Underlayment", Math.ceil(sq * waste * (p.get("synthetic-underlay")?.unitsPerSquare ?? 0.1)));
+  material("synthetic-underlay", "Synthetic Underlayment", bundlesForSquares(orderSquares, p.get("synthetic-underlay")?.unitsPerSquare ?? 0.1));
   material("coil-nails", "Coil Roofing Nails, 1-1/4 in", Math.ceil(sq / 16));
   // A 2-square roll of 36 in ice and water shield covers about 66 linear feet.
   material("ice-water", "Ice and Water Shield", Math.ceil(input.iceWaterLf / 66));
@@ -145,7 +160,7 @@ export function buildRepair(input: RepairInput, prices: PriceItem[]): Bid {
     const { materialCents, laborCents } = repairAddOnSplit(a.id, prices);
     lines.push({ id: `${a.id}-m`, group: "Materials", description: `${a.label}: materials`, qty, unit: a.unit, unitCents: materialCents });
     lines.push({ id: `${a.id}-l`, group: "Labor", description: `${a.label}: install`, qty, unit: a.unit, unitCents: laborCents });
-    scope.push(`${a.label}, ${qty} ${a.unit}`);
+    scope.push(`${a.label}, ${qty} ${unitLabel(a.unit, qty)}`);
   }
   if (input.hours > 0) {
     lines.push({ id: "hours", group: "Labor", description: "Technician time", qty: input.hours, unit: "hour", unitCents: LABOR_RATES.repairHourlyCents });
