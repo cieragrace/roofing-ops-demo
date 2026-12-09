@@ -1,26 +1,111 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Brand tokens (sampled from docs/reference/cgc-logo.png). Use these, never raw hex. */
+@theme {
+  --color-wine: #883c4e;
+  --color-wine-dark: #6e2f3f;
+  --color-wine-deep: #3a1824;
+  --color-wine-night: #2a1119;
+  --color-gold: #b5884d;
+  --color-gold-deep: #86602c;
+  --color-gold-soft: #dcc194;
+  --color-rose: #c98a98;
+  --color-rose-soft: #f5e3e6;
+  --color-blush: #faf0ec;
+  --color-blush-deep: #efdcd5;
+  --color-cream: #fffdfb;
+  --color-ink: #2b1f23;
+  --color-ink-soft: #6b5a60;
+  --color-sage: #3f5e48;
+  --color-sage-soft: #e6ede4;
+  --color-champagne: #f6ebda;
+
+  --shadow-card: 0 1px 2px rgb(58 24 36 / 0.05), 0 8px 24px -12px rgb(58 24 36 / 0.14);
+  --shadow-panel: 0 24px 48px -24px rgb(42 17 25 / 0.55);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background: var(--color-blush);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-blush);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  /* Serif headings. Cormorant defaults to old-style figures; use lining figures for data. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-variant-numeric: lining-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Numbers that line up in columns (money, counts, dates). */
+@utility tabular {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Native <dialog> pieces (sidebar + confirm dialog) */
+dialog.sidebar-dialog {
+  transform: translateX(-100%);
+  transition:
+    transform 220ms ease,
+    overlay 220ms ease allow-discrete,
+    display 220ms ease allow-discrete;
+}
+dialog.sidebar-dialog[open] {
+  transform: translateX(0);
+}
+@starting-style {
+  dialog.sidebar-dialog[open] {
+    transform: translateX(-100%);
+  }
+}
+dialog.sidebar-dialog::backdrop,
+dialog.confirm-dialog::backdrop {
+  background: rgb(42 17 25 / 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.sidebar-dialog {
+    transition: none;
+  }
+}
+
+/* Print base: hide app chrome, print on white. Add `no-print` to anything screen-only. */
+@media print {
+  .no-print,
+  [data-shell-chrome] {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .print-plain {
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  @page {
+    margin: 0.6in;
+  }
 }
