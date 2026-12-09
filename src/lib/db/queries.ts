@@ -10,9 +10,14 @@
 //    shape of an existing one (other sections depend on it).
 
 import type { Database, SqlValue } from "sql.js";
+import { addDays, daysBetween } from "@/lib/format";
+import { documentStatus, type DocStatus } from "@/lib/selectors";
 import {
   DEMO_TODAY,
+  DOC_TYPES,
+  DOC_TYPE_LABELS,
   type Contractor,
+  type DocType,
   type InspectionLogEntry,
   type InspectionRequirement,
   type InventoryRow,
@@ -487,6 +492,89 @@ export function getContractorSummary(db: Database, id: string): ContractorSummar
   return contractorSummaries(db, id)[0];
 }
 
+/* ============================================================ Contractor documents */
+
+/** One required document for one contractor. `status` is derived from `expiresOn` and the demo's today. */
+export interface ContractorDocRow {
+  contractorId: string;
+  contractorName: string;
+  docType: DocType;
+  label: string;
+  status: DocStatus;
+  /** Null when the document is missing. */
+  documentId: number | null;
+  carrier: string | null;
+  reference: string | null;
+  isExemption: boolean;
+  receivedOn: string | null;
+  expiresOn: string | null;
+  /** Whole days until expiration; negative once expired. Null for a missing doc or a W-9. */
+  daysLeft: number | null;
+}
+
+/**
+ * Every required document type for the contractor (or all contractors) with derived status.
+ * A required type with no row comes back as status "missing".
+ */
+export function getContractorDocuments(db: Database, contractorId?: string): ContractorDocRow[] {
+  const rows = all<Omit<ContractorDocRow, "label" | "status" | "daysLeft" | "isExemption"> & { isExemption: number | null }>(
+    db,
+    `SELECT r.contractor_id AS contractorId, c.name AS contractorName, r.doc_type AS docType,
+            d.id AS documentId, d.carrier, d.reference, d.is_exemption AS isExemption,
+            d.received_on AS receivedOn, d.expires_on AS expiresOn
+     FROM contractor_required_documents r
+     JOIN contractors c ON c.id = r.contractor_id
+     LEFT JOIN contractor_documents d ON d.contractor_id = r.contractor_id AND d.doc_type = r.doc_type
+     WHERE ($id IS NULL OR r.contractor_id = $id)
+     ORDER BY c.sort_order`,
+    { $id: contractorId },
+  );
+  return rows
+    .map((r): ContractorDocRow => {
+      const missing = r.documentId === null;
+      return {
+        ...r,
+        isExemption: r.isExemption === 1,
+        label: r.isExemption === 1 ? "Workers' comp exemption" : DOC_TYPE_LABELS[r.docType],
+        status: missing ? "missing" : documentStatus(r.expiresOn),
+        daysLeft: r.expiresOn ? daysBetween(DEMO_TODAY, r.expiresOn) : null,
+      };
+    })
+    .sort((a, b) => (a.contractorName === b.contractorName ? DOC_TYPES.indexOf(a.docType) - DOC_TYPES.indexOf(b.docType) : 0));
+}
+
+/** Documents that need attention: expiring soon, expired or missing. */
+export function getComplianceIssues(db: Database): ContractorDocRow[] {
+  return getContractorDocuments(db).filter((d) => d.status !== "current");
+}
+
+export interface ComplianceSummary {
+  contractorId: string;
+  contractorName: string;
+  required: number;
+  current: number;
+  expiring: number;
+  expired: number;
+  missing: number;
+  /** expiring + expired + missing */
+  issues: number;
+}
+
+/** Per contractor counts of required documents by status, in contractor order. */
+export function getComplianceSummaries(db: Database): ComplianceSummary[] {
+  const byContractor = new Map<string, ComplianceSummary>();
+  for (const d of getContractorDocuments(db)) {
+    const s =
+      byContractor.get(d.contractorId) ??
+      { contractorId: d.contractorId, contractorName: d.contractorName, required: 0, current: 0, expiring: 0, expired: 0, missing: 0, issues: 0 };
+    s.required += 1;
+    s[d.status] += 1;
+    if (d.status !== "current") s.issues += 1;
+    byContractor.set(d.contractorId, s);
+  }
+  return [...byContractor.values()];
+}
+
 /* =============================================================== Materials */
 
 export function getPriceList(db: Database): PriceItem[] {
@@ -789,4 +877,29 @@ export function getPermitCoverage(db: Database): PermitCoverageRow[] {
             (SELECT COUNT(*) FROM inspections i WHERE i.muni_id = m.id AND i.result = 'fail') AS failures
      FROM municipalities m ORDER BY m.sort_order`,
   ).map((r) => ({ ...r, permitRequired: r.permitRequired === 1 }));
+}
+
+/**
+ * Record a fresh document for a required type as of the demo's today: INSERT, or UPDATE the
+ * existing row (renewal). Renewable types expire a year later; the W-9 never does.
+ * Carrier and reference are kept on renewal and defaulted on a first receipt.
+ */
+export function markDocumentReceived(db: Database, contractorId: string, docType: DocType): void {
+  const stamp = DEMO_TODAY.replaceAll("-", "").slice(2);
+  const insurance = docType === "coi" || docType === "workers_comp";
+  exec(
+    db,
+    `INSERT INTO contractor_documents (contractor_id, doc_type, carrier, reference, received_on, expires_on)
+     SELECT contractor_id, doc_type, $carrier, $reference, $today, $expires
+     FROM contractor_required_documents WHERE contractor_id = $contractor AND doc_type = $type
+     ON CONFLICT (contractor_id, doc_type) DO UPDATE SET received_on = excluded.received_on, expires_on = excluded.expires_on`,
+    {
+      $contractor: contractorId,
+      $type: docType,
+      $today: DEMO_TODAY,
+      $expires: docType === "w9" ? null : addDays(DEMO_TODAY, 365),
+      $carrier: insurance ? "Front Range Mutual (demo)" : null,
+      $reference: `${{ w9: "W9", coi: "POL-DEMO-GL", workers_comp: "POL-DEMO-WC", agreement: "AGR-DEMO", license: "DEMO-CO-CTR" }[docType]}-${stamp}`,
+    },
+  );
 }

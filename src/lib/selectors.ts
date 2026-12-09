@@ -92,3 +92,17 @@ export function licenseStatus(license: Pick<License, "expiration">, today: ISODa
   if (left < 0) return "expired";
   return left <= LICENSE_EXPIRING_WINDOW_DAYS ? "expiring" : "active";
 }
+
+/* ---------- Contractor compliance documents ---------- */
+
+/** "current" reads as "On file" in the UI. "missing" means a required type with no document. */
+export type DocStatus = "current" | "expiring" | "expired" | "missing";
+export const DOC_EXPIRING_WINDOW_DAYS = 30;
+
+/** A document with no expiration (the W-9) is current for as long as it is on file. */
+export function documentStatus(expiresOn: ISODate | null, today: ISODate = DEMO_TODAY): Exclude<DocStatus, "missing"> {
+  if (!expiresOn) return "current";
+  const left = daysBetween(today, expiresOn);
+  if (left < 0) return "expired";
+  return left <= DOC_EXPIRING_WINDOW_DAYS ? "expiring" : "current";
+}
