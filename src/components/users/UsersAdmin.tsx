@@ -99,7 +99,7 @@ export function UsersAdmin() {
             <table className="w-full min-w-[22rem] border-collapse text-sm">
               <caption className="sr-only">Permissions granted to each role</caption>
               <thead>
-                <tr className="text-[0.68rem] uppercase tracking-[0.12em] text-ink-soft">
+                <tr className="text-[0.7rem] uppercase tracking-normal text-ink-soft sm:text-[0.68rem] sm:tracking-[0.12em]">
                   <th scope="col" className="sticky left-0 bg-cream py-2 pl-2 text-left font-medium">
                     Permission
                   </th>
