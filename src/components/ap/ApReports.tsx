@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { ApInvoiceTable } from "@/components/ap/ApInvoiceTable";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StatTile } from "@/components/ui/StatTile";
 import { cn } from "@/lib/cn";
@@ -212,83 +213,69 @@ export function ApReports() {
   );
 }
 
-/** First column of the two summary tables: it stays put while the amounts scroll sideways on a phone. */
-const STICKY = "sticky left-0 max-w-[9.5rem] bg-cream px-4 sm:max-w-none sm:px-6";
+type AgingRow = { id: string; name: string; byBucket: Record<AgingBucket, number>; total: number };
+
+const BUCKET_SHORT: Record<AgingBucket, string> = { current: "Current", "1-30": "1-30", "31-60": "31-60", "61+": "60+" };
 
 function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
-  const names = [...new Map(aging.map((a) => [a.contractorId, a.contractorName]))];
-  const cell = (id: string, b: AgingBucket) => aging.find((a) => a.contractorId === id && a.bucket === b)?.cents ?? 0;
-  return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Aging by contractor, scrolls sideways on small screens">
-      <table className="w-full min-w-[34rem] border-collapse text-sm">
-        <caption className="sr-only">Open AP by contractor and aging bucket</caption>
-        <thead>
-          <tr className="border-b border-blush-deep text-left text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
-            <th scope="col" className={cn(STICKY, "py-2.5 font-medium")}>Contractor</th>
-            {AGING_BUCKETS.map((b) => (
-              <th key={b} scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{AGING_LABELS[b]}</th>
-            ))}
-            <th scope="col" className="px-4 py-2.5 text-right font-medium sm:px-6">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {names.map(([id, name]) => {
-            const total = AGING_BUCKETS.reduce((n, b) => n + cell(id, b), 0);
-            return (
-              <tr key={id} className="border-b border-blush-deep/70 last:border-b-0">
-                <th scope="row" className={cn(STICKY, "py-2.5 text-left font-medium")}><Link href={`/contractors/${id}/`} className="text-wine hover:underline">{name}</Link></th>
-                {AGING_BUCKETS.map((b) => (
-                  <td key={b} className="tabular px-3 py-2.5 text-right">{cell(id, b) ? formatMoney(cell(id, b)) : "—"}</td>
-                ))}
-                <td className="tabular px-4 py-2.5 text-right font-semibold sm:px-6">{formatMoney(total)}</td>
-              </tr>
-            );
-          })}
-          {names.length === 0 && (
-            <tr><td colSpan={6} className="px-6 py-6 text-center text-ink-soft">No open invoices.</td></tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
+  const rows: AgingRow[] = [...new Map(aging.map((a) => [a.contractorId, a.contractorName]))].map(([id, name]) => {
+    const byBucket = Object.fromEntries(AGING_BUCKETS.map((b) => [b, aging.find((a) => a.contractorId === id && a.bucket === b)?.cents ?? 0])) as Record<AgingBucket, number>;
+    return { id, name, byBucket, total: AGING_BUCKETS.reduce((n, b) => n + byBucket[b], 0) };
+  });
+  const columns: Column<AgingRow>[] = [
+    { key: "name", header: "Contractor", primary: true, cell: (r) => <Link href={`/contractors/${r.id}/`} className="-my-2 inline-block py-2 text-wine hover:underline">{r.name}</Link> },
+    ...AGING_BUCKETS.map((b): Column<AgingRow> => ({
+      key: b,
+      header: AGING_LABELS[b],
+      align: "right",
+      mobile: "hidden",
+      cell: (r) => (r.byBucket[b] ? formatMoney(r.byBucket[b]) : "–"),
+    })),
+    // Phone card only: the buckets that hold money, in one muted line.
+    {
+      key: "mix",
+      header: "Aging",
+      mobile: "meta",
+      className: "sm:hidden",
+      cell: (r) => AGING_BUCKETS.filter((b) => r.byBucket[b]).map((b) => `${BUCKET_SHORT[b]} ${formatMoney(r.byBucket[b], { cents: false })}`).join(" · ") || "Nothing open",
+    },
+    { key: "total", header: "Total", align: "right", mobile: "trailing", className: "font-semibold", cell: (r) => formatMoney(r.total) },
+  ];
+  return <DataTable caption="Open AP by contractor and aging bucket" columns={columns} rows={rows} rowKey={(r) => r.id} empty="No open invoices." />;
 }
 
 function PayrollSummary({ rows }: { rows: ReturnType<typeof getPayrollDue> }) {
-  if (!rows.length) return <p className="px-4 py-6 text-center text-sm text-ink-soft sm:px-6">Nobody is owed for this pay week.</p>;
+  type Row = (typeof rows)[number];
+  const columns: Column<Row>[] = [
+    {
+      key: "name",
+      header: "Contractor",
+      primary: true,
+      cell: (r) => (
+        <>
+          <Link href={`/contractors/${r.contractorId}/`} className="-my-2 inline-block py-2 text-wine hover:underline">{r.contractorName}</Link>
+          <span className="block text-xs font-normal text-ink-soft">{r.trade}</span>
+        </>
+      ),
+    },
+    { key: "week", header: "Due this week", align: "right", mobile: "hidden", cell: (r) => formatMoney(r.weekCents) },
+    { key: "carried", header: "Carried over", align: "right", mobile: "hidden", cell: (r) => formatMoney(r.carriedCents) },
+    { key: "mix", header: "Breakdown", mobile: "meta", className: "sm:hidden", cell: (r) => `${formatMoney(r.weekCents, { cents: false })} this week · ${formatMoney(r.carriedCents, { cents: false })} carried` },
+    { key: "pay", header: "Pay", align: "right", mobile: "trailing", className: "font-semibold", cell: (r) => formatMoney(r.weekCents + r.carriedCents) },
+  ];
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Payroll due by contractor, scrolls sideways on small screens">
-      <table className="w-full min-w-[30rem] border-collapse text-sm">
-        <caption className="sr-only">Payroll due by contractor</caption>
-        <thead>
-          <tr className="border-b border-blush-deep text-left text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft">
-            <th scope="col" className={cn(STICKY, "py-2.5 font-medium")}>Contractor</th>
-            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Due this week</th>
-            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Carried over</th>
-            <th scope="col" className="px-4 py-2.5 text-right font-medium sm:px-6">Pay</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.contractorId} className="border-b border-blush-deep/70">
-              <th scope="row" className={cn(STICKY, "py-2.5 text-left font-medium")}>
-                <Link href={`/contractors/${r.contractorId}/`} className="text-wine hover:underline">{r.contractorName}</Link>
-                <span className="block text-xs font-normal text-ink-soft">{r.trade}</span>
-              </th>
-              <td className="tabular px-3 py-2.5 text-right">{formatMoney(r.weekCents)}</td>
-              <td className="tabular px-3 py-2.5 text-right">{formatMoney(r.carriedCents)}</td>
-              <td className="tabular px-4 py-2.5 text-right font-semibold sm:px-6">{formatMoney(r.weekCents + r.carriedCents)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="border-t-2 border-blush-deep font-semibold">
-            <td className={cn(STICKY, "py-3")}>Total</td>
-            <td className="tabular px-3 py-3 text-right">{formatMoney(rows.reduce((n, r) => n + r.weekCents, 0))}</td>
-            <td className="tabular px-3 py-3 text-right">{formatMoney(rows.reduce((n, r) => n + r.carriedCents, 0))}</td>
-            <td className="tabular px-4 py-3 text-right sm:px-6">{formatMoney(rows.reduce((n, r) => n + r.weekCents + r.carriedCents, 0))}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+    <DataTable
+      caption="Payroll due by contractor"
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.contractorId}
+      empty="Nobody is owed for this pay week."
+      footer={{
+        name: "Total",
+        week: formatMoney(rows.reduce((n, r) => n + r.weekCents, 0)),
+        carried: formatMoney(rows.reduce((n, r) => n + r.carriedCents, 0)),
+        pay: formatMoney(rows.reduce((n, r) => n + r.weekCents + r.carriedCents, 0)),
+      }}
+    />
   );
 }
