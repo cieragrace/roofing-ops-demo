@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { EstimatingWorkbench } from "@/components/estimating/EstimatingWorkbench";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { ComingSoon } from "@/components/ui/ComingSoon";
 
-// Placeholder: the section agent replaces this file.
 export const metadata: Metadata = { title: "Estimating" };
 
 export default function EstimatingPage() {
   return (
     <>
-      <PageHeader title="Estimating" subtitle="Repair and replacement bid builders." />
-      <ComingSoon />
+      <div className="no-print">
+        <PageHeader title="Estimating" subtitle="Repair and replacement bid builders, priced from the Summit Supply Co. list." />
+      </div>
+      <EstimatingWorkbench />
     </>
   );
 }
