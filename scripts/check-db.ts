@@ -49,6 +49,10 @@ async function main() {
   assert.equal(aging.reduce((n, c) => n + c.cents, 0), q.getInvoiceTotals(db).dueCents);
   const payroll = q.getPayrollDue(db, "2026-11-16", "2026-11-22");
   assert.ok(payroll.reduce((n, r) => n + r.weekCents + r.carriedCents, 0) <= q.getInvoiceTotals(db).dueCents);
+  // The PM x stage matrix covers every PM and stage, and its counts add up to the job total.
+  const matrix = q.getPmStageMatrix(db);
+  assert.equal(matrix.length, q.getPms(db).length * q.getStageSummary(db).length);
+  assert.equal(matrix.reduce((a, c) => a + c.count, 0), q.getCompanyStats(db).roofs);
 
   // Mark Paid moves exactly one invoice from due to paid, once.
   const before = q.getInvoiceTotals(db);

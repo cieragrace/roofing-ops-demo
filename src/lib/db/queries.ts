@@ -225,6 +225,37 @@ export function getStageSummary(db: Database, pmId?: string | null): StageSummar
   );
 }
 
+export interface PmStageCell {
+  pmId: string;
+  stage: Stage;
+  /** Jobs this PM currently has in this stage. */
+  count: number;
+  /** Average days this PM's jobs spent (or have spent so far) in the stage. Null for "closed" or no jobs. */
+  avgDays: number | null;
+}
+
+/** PM x stage matrix: one cell per PM and stage, including empty cells. */
+export function getPmStageMatrix(db: Database): PmStageCell[] {
+  return all<PmStageCell>(
+    db,
+    `WITH spans AS (
+       SELECT e.stage, j.pm_id AS pm_id,
+              julianday(COALESCE(LEAD(e.reached_on) OVER (PARTITION BY e.job_id ORDER BY s.position), $today))
+                - julianday(e.reached_on) AS days
+       FROM job_stage_events e
+       JOIN stages s ON s.id = e.stage
+       JOIN jobs j ON j.id = e.job_id
+     )
+     SELECT p.id AS pmId, s.id AS stage,
+            (SELECT COUNT(*) FROM jobs j WHERE j.pm_id = p.id AND j.stage = s.id) AS count,
+            CASE WHEN s.id = 'closed' THEN NULL
+                 ELSE (SELECT ROUND(AVG(sp.days), 1) FROM spans sp WHERE sp.pm_id = p.id AND sp.stage = s.id) END AS avgDays
+     FROM pms p CROSS JOIN stages s
+     ORDER BY p.sort_order, s.position`,
+    { $today: DEMO_TODAY },
+  );
+}
+
 export interface MonthProduction {
   /** "YYYY-MM" */
   month: string;
