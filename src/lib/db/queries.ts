@@ -1,0 +1,568 @@
+// Typed query layer over the in-browser SQLite database (sql.js).
+//
+// Rules:
+//  - Every function takes the Database first and returns plain typed rows.
+//  - ALL values are bound parameters ($name). Never build SQL by string
+//    interpolation or concatenation of values.
+//  - Optional filters use the `($x IS NULL OR col = $x)` pattern.
+//  - Column aliases are camelCase so rows match the types in src/data/types.ts.
+//  - Additive only: add new functions at the end of a group; do not change the
+//    shape of an existing one (other sections depend on it).
+
+import type { Database, SqlValue } from "sql.js";
+import {
+  DEMO_TODAY,
+  type Contractor,
+  type InspectionLogEntry,
+  type InspectionRequirement,
+  type InventoryRow,
+  type Invoice,
+  type InvoiceLine,
+  type Job,
+  type JobType,
+  type Municipality,
+  type Permission,
+  type PermissionId,
+  type PermissionMatrix,
+  type PM,
+  type PriceItem,
+  type Role,
+  type RoleId,
+  type Stage,
+  type User,
+} from "@/data/types";
+
+type Params = Record<`$${string}`, SqlValue | undefined>;
+
+function clean(params: Params): Record<string, SqlValue> {
+  return Object.fromEntries(Object.entries(params).map(([k, v]) => [k, v ?? null]));
+}
+
+/** Run a SELECT and return every row as an object. */
+export function all<T>(db: Database, sql: string, params: Params = {}): T[] {
+  const stmt = db.prepare(sql);
+  try {
+    stmt.bind(clean(params));
+    const rows: T[] = [];
+    while (stmt.step()) rows.push(stmt.getAsObject() as unknown as T);
+    return rows;
+  } finally {
+    stmt.free();
+  }
+}
+
+/** Run a SELECT and return the first row, or undefined. */
+export function one<T>(db: Database, sql: string, params: Params = {}): T | undefined {
+  return all<T>(db, sql, params)[0];
+}
+
+/** Run an INSERT / UPDATE / DELETE. Call through `useDemoDb().write` so views refresh. */
+export function exec(db: Database, sql: string, params: Params = {}): void {
+  db.run(sql, clean(params));
+}
+
+/* ====================================================================== PMs */
+
+export function getPms(db: Database): PM[] {
+  return all<PM>(
+    db,
+    `SELECT id, name, first_name AS firstName, initials, territory, email, phone
+     FROM pms ORDER BY sort_order`,
+  );
+}
+
+/* ===================================================================== Jobs */
+
+export interface JobFilter {
+  pm?: string | null;
+  type?: JobType | null;
+  stage?: Stage | null;
+  muni?: string | null;
+  /** Month the roof was built, "YYYY-MM". */
+  month?: string | null;
+}
+
+/** A job plus the names most lists need. */
+export interface JobRow extends Job {
+  pmName: string;
+  muniName: string;
+  shingleName: string;
+}
+
+const JOB_WHERE = `
+  ($id IS NULL OR j.id = $id)
+  AND ($pm IS NULL OR j.pm_id = $pm)
+  AND ($type IS NULL OR j.type = $type)
+  AND ($stage IS NULL OR j.stage = $stage)
+  AND ($muni IS NULL OR j.muni_id = $muni)
+  AND ($month IS NULL OR EXISTS (
+        SELECT 1 FROM job_stage_events b
+        WHERE b.job_id = j.id AND b.stage = 'built' AND substr(b.reached_on, 1, 7) = $month))`;
+
+function jobParams(filter: JobFilter, id?: string): Params {
+  return { $id: id, $pm: filter.pm, $type: filter.type, $stage: filter.stage, $muni: filter.muni, $month: filter.month };
+}
+
+function loadJobs(db: Database, filter: JobFilter, id?: string): JobRow[] {
+  const params = jobParams(filter, id);
+  const rows = all<Omit<JobRow, "stageDates">>(
+    db,
+    `SELECT j.id, j.number, j.customer, j.address, j.town, j.muni_id AS muniId, j.pm_id AS pmId,
+            j.type, j.squares, j.shingle_item_id AS shingleItemId, j.stage,
+            j.contract_cents AS contractCents,
+            p.name AS pmName, m.name AS muniName, pi.name AS shingleName
+     FROM jobs j
+     JOIN pms p ON p.id = j.pm_id
+     JOIN municipalities m ON m.id = j.muni_id
+     JOIN price_items pi ON pi.id = j.shingle_item_id
+     WHERE ${JOB_WHERE}
+     ORDER BY j.number DESC`,
+    params,
+  );
+  const events = all<{ jobId: string; stage: Stage; reachedOn: string }>(
+    db,
+    `SELECT e.job_id AS jobId, e.stage, e.reached_on AS reachedOn
+     FROM job_stage_events e JOIN jobs j ON j.id = e.job_id
+     WHERE ${JOB_WHERE}`,
+    params,
+  );
+  const dates = new Map<string, Job["stageDates"]>();
+  for (const e of events) {
+    const entry = dates.get(e.jobId) ?? {};
+    entry[e.stage] = e.reachedOn;
+    dates.set(e.jobId, entry);
+  }
+  return rows.map((r) => ({ ...r, stageDates: dates.get(r.id) ?? {} }));
+}
+
+/** Jobs, newest first, with optional filters. */
+export function getJobs(db: Database, filter: JobFilter = {}): JobRow[] {
+  return loadJobs(db, filter);
+}
+
+export function getJob(db: Database, id: string): JobRow | undefined {
+  return loadJobs(db, {}, id)[0];
+}
+
+export interface PmSummary {
+  pmId: string;
+  name: string;
+  firstName: string;
+  replace: number;
+  repair: number;
+  total: number;
+  squares: number;
+  contractCents: number;
+}
+
+/** Replacement and repair counts per PM (the dashboard chart). */
+export function getPmProductionSummary(db: Database): PmSummary[] {
+  return all<PmSummary>(
+    db,
+    `SELECT p.id AS pmId, p.name, p.first_name AS firstName,
+            COALESCE(SUM(j.type = 'replace'), 0) AS "replace",
+            COALESCE(SUM(j.type = 'repair'), 0) AS "repair",
+            COUNT(j.id) AS total,
+            COALESCE(SUM(j.squares), 0) AS squares,
+            COALESCE(SUM(j.contract_cents), 0) AS contractCents
+     FROM pms p LEFT JOIN jobs j ON j.pm_id = p.id
+     GROUP BY p.id
+     ORDER BY p.sort_order`,
+  );
+}
+
+export interface CompanyStats {
+  roofs: number;
+  pmCount: number;
+  squares: number;
+  replace: number;
+  repair: number;
+  contractCents: number;
+}
+
+export function getCompanyStats(db: Database): CompanyStats {
+  return one<CompanyStats>(
+    db,
+    `SELECT COUNT(*) AS roofs,
+            (SELECT COUNT(*) FROM pms) AS pmCount,
+            COALESCE(SUM(squares), 0) AS squares,
+            COALESCE(SUM(type = 'replace'), 0) AS "replace",
+            COALESCE(SUM(type = 'repair'), 0) AS "repair",
+            COALESCE(SUM(contract_cents), 0) AS contractCents
+     FROM jobs`,
+  ) as CompanyStats;
+}
+
+export interface StageSummary {
+  stage: Stage;
+  label: string;
+  /** Jobs currently in this stage. */
+  count: number;
+  /** Average days jobs spent (or have spent so far) in this stage. Null for "closed". */
+  avgDays: number | null;
+}
+
+/** Jobs per stage and average days in stage, company-wide or for one PM. */
+export function getStageSummary(db: Database, pmId?: string | null): StageSummary[] {
+  return all<StageSummary>(
+    db,
+    `WITH spans AS (
+       SELECT e.stage,
+              julianday(COALESCE(LEAD(e.reached_on) OVER (PARTITION BY e.job_id ORDER BY s.position), $today))
+                - julianday(e.reached_on) AS days
+       FROM job_stage_events e
+       JOIN stages s ON s.id = e.stage
+       JOIN jobs j ON j.id = e.job_id
+       WHERE ($pm IS NULL OR j.pm_id = $pm)
+     )
+     SELECT s.id AS stage, s.label,
+            (SELECT COUNT(*) FROM jobs j WHERE j.stage = s.id AND ($pm IS NULL OR j.pm_id = $pm)) AS count,
+            CASE WHEN s.id = 'closed' THEN NULL
+                 ELSE (SELECT ROUND(AVG(sp.days), 1) FROM spans sp WHERE sp.stage = s.id) END AS avgDays
+     FROM stages s
+     ORDER BY s.position`,
+    { $pm: pmId, $today: DEMO_TODAY },
+  );
+}
+
+export interface MonthProduction {
+  /** "YYYY-MM" */
+  month: string;
+  replace: number;
+  repair: number;
+  squares: number;
+  contractCents: number;
+}
+
+/** Roofs built per month (by built date). */
+export function getProductionByMonth(db: Database): MonthProduction[] {
+  return all<MonthProduction>(
+    db,
+    `SELECT substr(e.reached_on, 1, 7) AS month,
+            SUM(j.type = 'replace') AS "replace",
+            SUM(j.type = 'repair') AS "repair",
+            SUM(j.squares) AS squares,
+            SUM(j.contract_cents) AS contractCents
+     FROM job_stage_events e JOIN jobs j ON j.id = e.job_id
+     WHERE e.stage = 'built'
+     GROUP BY month
+     ORDER BY month`,
+  );
+}
+
+/* ================================================================ Invoices */
+
+export interface InvoiceFilter {
+  contractorId?: string | null;
+  jobId?: string | null;
+  /** "overdue" = due and past its due date. */
+  status?: "paid" | "due" | "overdue" | null;
+}
+
+/** An invoice with its lines, total and the names most lists need. */
+export interface InvoiceRow extends Invoice {
+  totalCents: number;
+  contractorName: string;
+  jobNumber: string;
+  jobCustomer: string;
+  jobAddress: string;
+  jobTown: string;
+}
+
+const INVOICE_WHERE = `
+  ($id IS NULL OR v.id = $id)
+  AND ($contractor IS NULL OR v.contractor_id = $contractor)
+  AND ($job IS NULL OR v.job_id = $job)
+  AND ($status IS NULL
+       OR ($status = 'overdue' AND v.status = 'due' AND v.due_date < $today)
+       OR v.status = $status)`;
+
+function invoiceParams(filter: InvoiceFilter, id?: string): Params {
+  return { $id: id, $contractor: filter.contractorId, $job: filter.jobId, $status: filter.status, $today: DEMO_TODAY };
+}
+
+function loadInvoices(db: Database, filter: InvoiceFilter, id?: string): InvoiceRow[] {
+  const params = invoiceParams(filter, id);
+  const rows = all<Omit<InvoiceRow, "lines">>(
+    db,
+    `SELECT v.id, v.number, v.contractor_id AS contractorId, v.job_id AS jobId,
+            v.issue_date AS issueDate, v.due_date AS dueDate, v.paid_at AS paidDate,
+            v.status, v.memo, t.total_cents AS totalCents,
+            c.name AS contractorName, j.number AS jobNumber, j.customer AS jobCustomer,
+            j.address AS jobAddress, j.town AS jobTown
+     FROM invoices v
+     JOIN invoice_totals t ON t.invoice_id = v.id
+     JOIN contractors c ON c.id = v.contractor_id
+     JOIN jobs j ON j.id = v.job_id
+     WHERE ${INVOICE_WHERE}
+     ORDER BY v.due_date DESC, v.number DESC`,
+    params,
+  );
+  const lines = all<InvoiceLine & { invoiceId: string }>(
+    db,
+    `SELECT l.invoice_id AS invoiceId, l.description, l.qty, l.unit, l.unit_cents AS unitCents
+     FROM invoice_lines l JOIN invoices v ON v.id = l.invoice_id
+     WHERE ${INVOICE_WHERE}
+     ORDER BY l.invoice_id, l.position`,
+    params,
+  );
+  const byInvoice = new Map<string, InvoiceLine[]>();
+  for (const { invoiceId, ...line } of lines) {
+    const list = byInvoice.get(invoiceId) ?? [];
+    list.push(line);
+    byInvoice.set(invoiceId, list);
+  }
+  return rows.map((r) => ({ ...r, memo: r.memo ?? undefined, lines: byInvoice.get(r.id) ?? [] }));
+}
+
+/** Invoices, latest due date first, with optional filters. */
+export function getInvoices(db: Database, filter: InvoiceFilter = {}): InvoiceRow[] {
+  return loadInvoices(db, filter);
+}
+
+export function getInvoice(db: Database, id: string): InvoiceRow | undefined {
+  return loadInvoices(db, {}, id)[0];
+}
+
+export interface InvoiceTotals {
+  count: number;
+  paidCount: number;
+  dueCount: number;
+  overdueCount: number;
+  paidCents: number;
+  /** Everything unpaid, including overdue. */
+  dueCents: number;
+  overdueCents: number;
+  avgCents: number;
+}
+
+const TOTALS_COLUMNS = `
+  COUNT(v.id) AS count,
+  COALESCE(SUM(v.status = 'paid'), 0) AS paidCount,
+  COALESCE(SUM(v.status = 'due'), 0) AS dueCount,
+  COALESCE(SUM(v.status = 'due' AND v.due_date < $today), 0) AS overdueCount,
+  COALESCE(SUM(CASE WHEN v.status = 'paid' THEN t.total_cents END), 0) AS paidCents,
+  COALESCE(SUM(CASE WHEN v.status = 'due' THEN t.total_cents END), 0) AS dueCents,
+  COALESCE(SUM(CASE WHEN v.status = 'due' AND v.due_date < $today THEN t.total_cents END), 0) AS overdueCents,
+  COALESCE(CAST(ROUND(AVG(t.total_cents)) AS INTEGER), 0) AS avgCents`;
+
+/** Paid, due and overdue totals for the invoices matching the filter. */
+export function getInvoiceTotals(db: Database, filter: InvoiceFilter = {}): InvoiceTotals {
+  return one<InvoiceTotals>(
+    db,
+    `SELECT ${TOTALS_COLUMNS}
+     FROM invoices v JOIN invoice_totals t ON t.invoice_id = v.id
+     WHERE ${INVOICE_WHERE}`,
+    invoiceParams(filter),
+  ) as InvoiceTotals;
+}
+
+/* ============================================================= Contractors */
+
+const CONTRACTOR_COLUMNS = `
+  c.id, c.name, c.trade, c.contact_name AS contactName, c.email, c.phone, c.address,
+  c.city_line AS cityLine, c.terms_days AS termsDays, c.since`;
+
+export function getContractors(db: Database): Contractor[] {
+  return all<Contractor>(db, `SELECT ${CONTRACTOR_COLUMNS} FROM contractors c ORDER BY c.sort_order`);
+}
+
+export function getContractor(db: Database, id: string): Contractor | undefined {
+  return one<Contractor>(db, `SELECT ${CONTRACTOR_COLUMNS} FROM contractors c WHERE c.id = $id`, { $id: id });
+}
+
+/** A contractor with their invoice totals. */
+export type ContractorSummary = Contractor & InvoiceTotals;
+
+function contractorSummaries(db: Database, id?: string): ContractorSummary[] {
+  return all<ContractorSummary>(
+    db,
+    `SELECT ${CONTRACTOR_COLUMNS}, ${TOTALS_COLUMNS}
+     FROM contractors c
+     LEFT JOIN invoices v ON v.contractor_id = c.id
+     LEFT JOIN invoice_totals t ON t.invoice_id = v.id
+     WHERE ($id IS NULL OR c.id = $id)
+     GROUP BY c.id
+     ORDER BY c.sort_order`,
+    { $id: id, $today: DEMO_TODAY },
+  );
+}
+
+export function getContractorSummaries(db: Database): ContractorSummary[] {
+  return contractorSummaries(db);
+}
+
+export function getContractorSummary(db: Database, id: string): ContractorSummary | undefined {
+  return contractorSummaries(db, id)[0];
+}
+
+/* =============================================================== Materials */
+
+export function getPriceList(db: Database): PriceItem[] {
+  return all<PriceItem & { coverage: string | null; unitsPerSquare: number | null }>(
+    db,
+    `SELECT id, sku, name, category, unit, price_cents AS priceCents, coverage,
+            units_per_square AS unitsPerSquare
+     FROM price_items ORDER BY sort_order`,
+  ).map((r) => ({ ...r, coverage: r.coverage ?? undefined, unitsPerSquare: r.unitsPerSquare ?? undefined }));
+}
+
+/** An inventory row joined to its price-list item. `low` = at or below the reorder point. */
+export interface InventoryItemRow extends InventoryRow {
+  sku: string;
+  name: string;
+  category: string;
+  unit: string;
+  priceCents: number;
+  low: boolean;
+}
+
+export function getInventory(db: Database): InventoryItemRow[] {
+  return all<Omit<InventoryItemRow, "low"> & { low: number }>(
+    db,
+    `SELECT 'inv-' || i.item_id AS id, i.item_id AS itemId, i.on_hand AS onHand,
+            i.reorder_point AS reorderPoint, i.location, i.last_counted AS lastCounted,
+            p.sku, p.name, p.category, p.unit, p.price_cents AS priceCents,
+            i.on_hand <= i.reorder_point AS low
+     FROM inventory i JOIN price_items p ON p.id = i.item_id
+     ORDER BY p.sort_order`,
+  ).map((r) => ({ ...r, low: r.low === 1 }));
+}
+
+/* ========================================================== Municipalities */
+
+/** A municipality with license, code notes, permit steps and required inspections. */
+export interface MunicipalityRow extends Omit<Municipality, "inspectionLog"> {
+  jobCount: number;
+}
+
+function loadMunicipalities(db: Database, id?: string): MunicipalityRow[] {
+  const p: Params = { $id: id };
+  const rows = all<{
+    id: string; name: string; county: string; codeEdition: string; feeCents: number; turnaroundDays: number;
+    portal: string; licenseName: string; licenseNumber: string; issued: string; expiration: string; jobCount: number;
+  }>(
+    db,
+    `SELECT m.id, m.name, m.county, m.code_edition AS codeEdition,
+            m.permit_fee_cents AS feeCents, m.permit_turnaround_days AS turnaroundDays, m.permit_portal AS portal,
+            l.name AS licenseName, l.number AS licenseNumber, l.issued, l.expiration,
+            (SELECT COUNT(*) FROM jobs j WHERE j.muni_id = m.id) AS jobCount
+     FROM municipalities m JOIN licenses l ON l.muni_id = m.id
+     WHERE ($id IS NULL OR m.id = $id)
+     ORDER BY m.sort_order`,
+    p,
+  );
+  const notes = all<{ muniId: string; note: string }>(
+    db, `SELECT muni_id AS muniId, note FROM code_notes WHERE ($id IS NULL OR muni_id = $id) ORDER BY muni_id, position`, p);
+  const steps = all<{ muniId: string; step: string }>(
+    db, `SELECT muni_id AS muniId, step FROM permit_steps WHERE ($id IS NULL OR muni_id = $id) ORDER BY muni_id, position`, p);
+  const reqs = all<{ muniId: string; type: InspectionRequirement["type"]; required: number; note: string }>(
+    db,
+    `SELECT muni_id AS muniId, type, required, note FROM inspection_requirements
+     WHERE ($id IS NULL OR muni_id = $id)
+     ORDER BY muni_id, CASE type WHEN 'mid-roof' THEN 1 WHEN 'final' THEN 2 ELSE 3 END`,
+    p,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    county: r.county,
+    license: { name: r.licenseName, number: r.licenseNumber, issued: r.issued, expiration: r.expiration },
+    codeEdition: r.codeEdition,
+    codeNotes: notes.filter((n) => n.muniId === r.id).map((n) => n.note),
+    permit: {
+      feeCents: r.feeCents,
+      turnaroundDays: r.turnaroundDays,
+      portal: r.portal,
+      steps: steps.filter((s) => s.muniId === r.id).map((s) => s.step),
+    },
+    inspections: reqs.filter((q) => q.muniId === r.id).map((q) => ({ type: q.type, required: q.required === 1, note: q.note })),
+    jobCount: r.jobCount,
+  }));
+}
+
+export function getMunicipalities(db: Database): MunicipalityRow[] {
+  return loadMunicipalities(db);
+}
+
+export function getMunicipality(db: Database, id: string): MunicipalityRow | undefined {
+  return loadMunicipalities(db, id)[0];
+}
+
+/** An inspection log entry with the job it belongs to. */
+export interface InspectionRow extends InspectionLogEntry {
+  jobNumber: string;
+  jobAddress: string;
+  muniName: string;
+}
+
+/** Inspection log, newest first, for one municipality, one job, or everything. */
+export function getInspectionLog(db: Database, filter: { muniId?: string | null; jobId?: string | null } = {}): InspectionRow[] {
+  return all<InspectionRow>(
+    db,
+    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, i.note,
+            j.number AS jobNumber, j.address AS jobAddress, m.name AS muniName
+     FROM inspections i
+     JOIN jobs j ON j.id = i.job_id
+     JOIN municipalities m ON m.id = i.muni_id
+     WHERE ($muni IS NULL OR i.muni_id = $muni) AND ($job IS NULL OR i.job_id = $job)
+     ORDER BY i.date DESC, i.id`,
+    { $muni: filter.muniId, $job: filter.jobId },
+  );
+}
+
+/* =================================================== Users and permissions */
+
+export interface UserRow extends User {
+  roleName: string;
+}
+
+export function getUsers(db: Database): UserRow[] {
+  return all<Omit<UserRow, "active"> & { active: number }>(
+    db,
+    `SELECT u.id, u.name, u.email, u.role_id AS roleId, u.active, u.last_active AS lastActive, r.name AS roleName
+     FROM users u JOIN roles r ON r.id = u.role_id
+     ORDER BY r.sort_order, u.name`,
+  ).map((u) => ({ ...u, active: u.active === 1 }));
+}
+
+export function getRoles(db: Database): Role[] {
+  return all<Role>(db, `SELECT id, name, description FROM roles ORDER BY sort_order`);
+}
+
+export function getPermissions(db: Database): Permission[] {
+  return all<Permission>(db, `SELECT id, label, grp AS "group", description FROM permissions ORDER BY sort_order`);
+}
+
+/** Current role -> permission ids matrix. */
+export function getRolePermissions(db: Database): PermissionMatrix {
+  const matrix = Object.fromEntries(getRoles(db).map((r) => [r.id, [] as PermissionId[]])) as PermissionMatrix;
+  const rows = all<{ roleId: RoleId; permissionId: PermissionId }>(
+    db,
+    `SELECT rp.role_id AS roleId, rp.permission_id AS permissionId
+     FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+     ORDER BY p.sort_order`,
+  );
+  for (const r of rows) matrix[r.roleId].push(r.permissionId);
+  return matrix;
+}
+
+/* ================================================================== Writes */
+// Call these through `useDemoDb().write(...)` or `useDemoStore()` so that
+// every `useQuery` re-runs. They change only the in-memory copy.
+
+/** Mark a due invoice paid as of the demo's today. No effect if already paid. */
+export function markInvoicePaid(db: Database, id: string): void {
+  exec(db, `UPDATE invoices SET status = 'paid', paid_at = $today WHERE id = $id AND status = 'due'`, {
+    $id: id,
+    $today: DEMO_TODAY,
+  });
+}
+
+/** Grant the permission to the role if it lacks it, otherwise revoke it. */
+export function togglePermission(db: Database, roleId: RoleId, permissionId: PermissionId): void {
+  const p: Params = { $role: roleId, $perm: permissionId };
+  const has = one(db, `SELECT 1 AS x FROM role_permissions WHERE role_id = $role AND permission_id = $perm`, p);
+  if (has) exec(db, `DELETE FROM role_permissions WHERE role_id = $role AND permission_id = $perm`, p);
+  else exec(db, `INSERT INTO role_permissions (role_id, permission_id) VALUES ($role, $perm)`, p);
+}

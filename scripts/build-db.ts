@@ -1,0 +1,135 @@
+// Builds public/demo.db from db/schema.sql + the fictional seed data in src/data.
+// Runs before `dev` and `build` (see package.json), so the database is always fresh.
+// Also copies the sql.js WebAssembly binary into public/ for the browser.
+//
+//   npm run db:build
+
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import initSqlJs, { type Database, type SqlValue } from "sql.js";
+import {
+  contractors,
+  DEMO_TODAY,
+  initialPermissionMatrix,
+  inspectionLog,
+  inventory,
+  invoices,
+  jobs,
+  municipalities,
+  permissions,
+  pms,
+  priceList,
+  roles,
+  STAGE_LABELS,
+  STAGES,
+  users,
+} from "../src/data";
+
+const root = process.cwd();
+const require = createRequire(path.join(root, "package.json"));
+const wasmPath = require.resolve("sql.js/dist/sql-wasm.wasm");
+const outDir = path.join(root, "public");
+const outFile = path.join(outDir, "demo.db");
+
+function insertAll(db: Database, table: string, columns: string[], rows: SqlValue[][]): void {
+  // Table and column names are constants from this file; values are always bound.
+  const sql = `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`;
+  const stmt = db.prepare(sql);
+  try {
+    for (const row of rows) stmt.run(row);
+  } finally {
+    stmt.free();
+  }
+}
+
+async function main() {
+  const SQL = await initSqlJs({ locateFile: () => wasmPath });
+  const db = new SQL.Database();
+  // Small pages keep this many-table, few-row database compact (about 70 KB instead of 250 KB).
+  db.run("PRAGMA page_size = 1024");
+  db.run(readFileSync(path.join(root, "db", "schema.sql"), "utf8"));
+  db.run("BEGIN");
+
+  insertAll(db, "meta", ["key", "value"], [["demo_today", DEMO_TODAY]]);
+
+  insertAll(db, "pms", ["id", "name", "first_name", "initials", "territory", "email", "phone", "sort_order"],
+    pms.map((p, i) => [p.id, p.name, p.firstName, p.initials, p.territory, p.email, p.phone, i + 1]));
+
+  insertAll(db, "contractors", ["id", "name", "trade", "contact_name", "email", "phone", "address", "city_line", "terms_days", "since", "sort_order"],
+    contractors.map((c, i) => [c.id, c.name, c.trade, c.contactName, c.email, c.phone, c.address, c.cityLine, c.termsDays, c.since, i + 1]));
+
+  insertAll(db, "price_items", ["id", "sku", "name", "category", "unit", "price_cents", "coverage", "units_per_square", "sort_order"],
+    priceList.map((p, i) => [p.id, p.sku, p.name, p.category, p.unit, p.priceCents, p.coverage ?? null, p.unitsPerSquare ?? null, i + 1]));
+
+  insertAll(db, "inventory", ["item_id", "on_hand", "reorder_point", "location", "last_counted"],
+    inventory.map((r) => [r.itemId, r.onHand, r.reorderPoint, r.location, r.lastCounted]));
+
+  insertAll(db, "municipalities", ["id", "name", "county", "code_edition", "permit_fee_cents", "permit_turnaround_days", "permit_portal", "sort_order"],
+    municipalities.map((m, i) => [m.id, m.name, m.county, m.codeEdition, m.permit.feeCents, m.permit.turnaroundDays, m.permit.portal, i + 1]));
+
+  insertAll(db, "licenses", ["muni_id", "name", "number", "issued", "expiration"],
+    municipalities.map((m) => [m.id, m.license.name, m.license.number, m.license.issued, m.license.expiration]));
+
+  insertAll(db, "code_notes", ["muni_id", "position", "note"],
+    municipalities.flatMap((m) => m.codeNotes.map((note, i) => [m.id, i + 1, note])));
+
+  insertAll(db, "permit_steps", ["muni_id", "position", "step"],
+    municipalities.flatMap((m) => m.permit.steps.map((step, i) => [m.id, i + 1, step])));
+
+  insertAll(db, "inspection_requirements", ["muni_id", "type", "required", "note"],
+    municipalities.flatMap((m) => m.inspections.map((r) => [m.id, r.type, r.required ? 1 : 0, r.note])));
+
+  insertAll(db, "stages", ["id", "label", "position"], STAGES.map((s, i) => [s, STAGE_LABELS[s], i + 1]));
+
+  insertAll(db, "jobs", ["id", "number", "customer", "address", "town", "muni_id", "pm_id", "type", "squares", "shingle_item_id", "stage", "contract_cents"],
+    jobs.map((j) => [j.id, j.number, j.customer, j.address, j.town, j.muniId, j.pmId, j.type, j.squares, j.shingleItemId, j.stage, j.contractCents]));
+
+  insertAll(db, "job_stage_events", ["job_id", "stage", "reached_on"],
+    jobs.flatMap((j) => STAGES.filter((s) => j.stageDates[s]).map((s) => [j.id, s, j.stageDates[s] as string])));
+
+  insertAll(db, "inspections", ["id", "muni_id", "job_id", "type", "date", "result", "note"],
+    inspectionLog.map((e) => [e.id, e.muniId, e.jobId, e.type, e.date, e.result, e.note]));
+
+  insertAll(db, "invoices", ["id", "number", "contractor_id", "job_id", "issue_date", "due_date", "paid_at", "status", "memo"],
+    invoices.map((v) => [v.id, v.number, v.contractorId, v.jobId, v.issueDate, v.dueDate, v.paidDate, v.status, v.memo ?? null]));
+
+  insertAll(db, "invoice_lines", ["invoice_id", "position", "description", "qty", "unit", "unit_cents"],
+    invoices.flatMap((v) => v.lines.map((l, i) => [v.id, i + 1, l.description, l.qty, l.unit, l.unitCents])));
+
+  insertAll(db, "roles", ["id", "name", "description", "sort_order"], roles.map((r, i) => [r.id, r.name, r.description, i + 1]));
+
+  insertAll(db, "permissions", ["id", "label", "grp", "description", "sort_order"],
+    permissions.map((p, i) => [p.id, p.label, p.group, p.description, i + 1]));
+
+  insertAll(db, "role_permissions", ["role_id", "permission_id"],
+    roles.flatMap((r) => initialPermissionMatrix[r.id].map((p) => [r.id, p])));
+
+  insertAll(db, "users", ["id", "name", "email", "role_id", "active", "last_active"],
+    users.map((u) => [u.id, u.name, u.email, u.roleId, u.active ? 1 : 0, u.lastActive]));
+
+  db.run("COMMIT");
+
+  const fkErrors = db.exec("PRAGMA foreign_key_check");
+  if (fkErrors.length) throw new Error(`Foreign key check failed: ${JSON.stringify(fkErrors[0].values.slice(0, 5))}`);
+  const integrity = db.exec("PRAGMA integrity_check")[0].values[0][0];
+  if (integrity !== "ok") throw new Error(`Integrity check failed: ${String(integrity)}`);
+
+  db.run("VACUUM");
+  const bytes = db.export();
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(outFile, bytes);
+  copyFileSync(wasmPath, path.join(outDir, "sql-wasm.wasm"));
+
+  const count = (table: string) => db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0];
+  console.log(
+    `demo.db ${(bytes.length / 1024).toFixed(1)} KB: ${count("jobs")} jobs, ${count("invoices")} invoices, ` +
+      `${count("invoice_lines")} lines, ${count("inspections")} inspections, ${count("price_items")} price items`,
+  );
+  db.close();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

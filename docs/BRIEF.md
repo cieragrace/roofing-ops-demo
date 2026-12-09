@@ -1,7 +1,7 @@
 # Roofing Ops Demo — Build Brief (shared by every agent)
 
 Public portfolio demo: a smaller, cleaner, **clean-room** version of a private roofing-operations
-portal. ALL data is fictional. No sign-ins, no users, no database, no API calls, no env vars.
+portal. ALL data is fictional. No sign-ins, no users, no server database, no API calls, no env vars.
 
 ## Hard rules
 - **Clean-room.** You may READ the private production app for page layout/flow
@@ -21,8 +21,24 @@ portal. ALL data is fictional. No sign-ins, no users, no database, no API calls,
 - Every dashboard count/stat is clickable and drills into its list (her standing rule).
 - Minimal decoration: no decorative pills/rings/glows behind active items. Mood via color depth.
 
+## Git hygiene (recruiters will read this history)
+- `main` stays clean; each piece of work lives on its own branch: `feat/foundation`,
+  `feat/estimating-ap-invoices`, `feat/contractors-materials-gm`, `feat/licensing-reports-users`,
+  `chore/qa-polish`. Section branches start from `feat/foundation`.
+- Small, logical commits with Conventional Commit subjects (`feat(ap): add mark-paid flow`),
+  imperative mood, under 72 characters, with a short body explaining *why* when useful. No "wip", "fix stuff",
+  "update", or giant catch-all commits. Each commit should build.
+- End every message with a blank line + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Use `git -C <path>`. No remote, never push, never merge to main (the orchestrator merges with
+  `--no-ff` after review so main reads like reviewed PRs).
+- No secrets, no build output, no huge binaries committed. A clear README (what it is, the
+  real-world problem, stack, decisions, how to run) lands in the QA phase.
+
 ## Stack
-Next.js (App Router) + TypeScript strict + Tailwind 4. Fonts: Cormorant Garamond (headings) +
+Next.js (App Router) + TypeScript strict + Tailwind 4. **Data = SQLite in the browser**:
+`db/schema.sql` + `scripts/build-db.ts` build `public/demo.db` from `src/data/*.ts` seeds; the app
+loads it with sql.js (WASM) and reads/writes via parameterized queries in `src/lib/db/queries.ts`
+(add queries there, additive only; never use raw seed arrays in UI). Refresh = pristine db. Fonts: Cormorant Garamond (headings) +
 Inter (body) via `next/font`. Charts: hand-rolled SVG/CSS (no heavy chart lib needed).
 
 ## Brand / theme (sampled from `docs/reference/cgc-logo.png`)

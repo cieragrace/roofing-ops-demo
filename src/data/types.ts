@@ -1,0 +1,208 @@
+// Shared types for the demo seed data. ALL data is fictional.
+
+/** ISO calendar date, "YYYY-MM-DD". */
+export type ISODate = string;
+/** Money in integer cents. */
+export type Cents = number;
+
+/** The demo's fixed "today". Never use `new Date()` for business logic. */
+export const DEMO_TODAY: ISODate = "2026-11-20";
+export const DEMO_YEAR = 2026;
+
+export type JobType = "replace" | "repair";
+export const JOB_TYPES: readonly JobType[] = ["replace", "repair"];
+export const JOB_TYPE_LABELS: Record<JobType, string> = {
+  replace: "Replacement",
+  repair: "Repair",
+};
+
+export const STAGES = ["sold", "permitted", "scheduled", "built", "inspected", "invoiced", "closed"] as const;
+export type Stage = (typeof STAGES)[number];
+export const STAGE_LABELS: Record<Stage, string> = {
+  sold: "Sold",
+  permitted: "Permitted",
+  scheduled: "Scheduled",
+  built: "Built",
+  inspected: "Inspected",
+  invoiced: "Invoiced",
+  closed: "Closed",
+};
+
+export interface PM {
+  id: string;
+  name: string;
+  firstName: string;
+  initials: string;
+  territory: string;
+  email: string;
+  phone: string;
+}
+
+export interface Job {
+  /** URL id, e.g. "1001" -> /jobs/1001 */
+  id: string;
+  /** Display number, e.g. "J-1001" */
+  number: string;
+  customer: string;
+  address: string;
+  town: string;
+  /** Municipality id (see municipalities.ts) */
+  muniId: string;
+  pmId: string;
+  type: JobType;
+  /** Roofing squares (1 sq = 100 sq ft). Replacements 12-45, repairs 1-6. */
+  squares: number;
+  /** Price-list item id of the shingle line used. */
+  shingleItemId: string;
+  /** Current stage = the last stage with a date. */
+  stage: Stage;
+  /** Date each stage was reached. Stages not yet reached are absent. */
+  stageDates: Partial<Record<Stage, ISODate>>;
+  contractCents: Cents;
+}
+
+export interface Contractor {
+  id: string;
+  name: string;
+  trade: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  address: string;
+  cityLine: string;
+  /** Payment terms in days (Net N). */
+  termsDays: number;
+  since: ISODate;
+}
+
+/** Stored status. "Overdue" is derived: status "due" and dueDate < DEMO_TODAY. */
+export type InvoiceStatus = "paid" | "due";
+
+export interface InvoiceLine {
+  description: string;
+  qty: number;
+  unit: string;
+  unitCents: Cents;
+}
+
+export interface Invoice {
+  /** URL id, e.g. "4101" -> /invoices/4101 */
+  id: string;
+  /** Display number, e.g. "INV-4101" */
+  number: string;
+  contractorId: string;
+  jobId: string;
+  issueDate: ISODate;
+  dueDate: ISODate;
+  paidDate: ISODate | null;
+  status: InvoiceStatus;
+  lines: InvoiceLine[];
+  memo?: string;
+}
+
+export type PriceCategory = "Shingles" | "Underlayment" | "Ventilation" | "Flashing" | "Fasteners" | "Accessories";
+
+export interface PriceItem {
+  id: string;
+  sku: string;
+  name: string;
+  category: PriceCategory;
+  unit: string;
+  priceCents: Cents;
+  /** Human-readable coverage, e.g. "3 bundles per square". */
+  coverage?: string;
+  /** Units needed per roofing square (shingles, underlayment). For calculators. */
+  unitsPerSquare?: number;
+}
+
+export interface InventoryRow {
+  /** Also the DOM anchor: `/materials#inv-<itemId>` */
+  id: string;
+  itemId: string;
+  onHand: number;
+  reorderPoint: number;
+  location: string;
+  lastCounted: ISODate;
+}
+
+export type InspectionType = "mid-roof" | "final" | "ladder";
+export type InspectionResult = "pass" | "fail";
+
+export interface InspectionRequirement {
+  type: InspectionType;
+  required: boolean;
+  note: string;
+}
+
+export interface InspectionLogEntry {
+  id: string;
+  muniId: string;
+  jobId: string;
+  type: InspectionType;
+  date: ISODate;
+  result: InspectionResult;
+  note: string;
+}
+
+export interface License {
+  name: string;
+  /** Obviously fake, e.g. "DEMO-CO-24817" */
+  number: string;
+  issued: ISODate;
+  expiration: ISODate;
+}
+
+export interface Municipality {
+  id: string;
+  name: string;
+  county: string;
+  license: License;
+  codeEdition: string;
+  codeNotes: string[];
+  permit: {
+    feeCents: Cents;
+    turnaroundDays: number;
+    portal: string;
+    steps: string[];
+  };
+  inspections: InspectionRequirement[];
+  inspectionLog: InspectionLogEntry[];
+}
+
+export type RoleId = "admin" | "office" | "pm" | "sales" | "crew";
+
+export interface Role {
+  id: RoleId;
+  name: string;
+  description: string;
+}
+
+export type PermissionId =
+  | "jobs.view"
+  | "jobs.edit"
+  | "estimates.create"
+  | "ap.view"
+  | "ap.markPaid"
+  | "contractors.view"
+  | "materials.editPrices"
+  | "licensing.manage"
+  | "reports.view"
+  | "users.manage";
+
+export interface Permission {
+  id: PermissionId;
+  label: string;
+  group: string;
+  description: string;
+}
+
+export type PermissionMatrix = Record<RoleId, PermissionId[]>;
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  roleId: RoleId;
+  active: boolean;
+  lastActive: ISODate;
+}

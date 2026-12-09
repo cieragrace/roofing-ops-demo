@@ -1,0 +1,198 @@
+# Foundation notes (read before building a section)
+
+Next.js 16 App Router, TypeScript strict, Tailwind 4, static export (`output: "export"`,
+`trailingSlash: true`). No server, no API, no env vars. Data is a SQLite file opened in the
+browser with sql.js. This Next.js version has breaking changes: check
+`node_modules/next/dist/docs/` before using an API from memory (`params` is a Promise; Cache
+Components are off because they do not work with static export).
+
+```
+npm run dev -- -p 3061   # predev rebuilds public/demo.db
+npm run build            # prebuild rebuilds public/demo.db, then exports to out/
+npm run lint
+npm run db:build         # schema + seed -> public/demo.db (+ copies sql-wasm.wasm)
+npm run db:check         # smoke test: every query and write, run in Node
+```
+
+## File map
+
+| Path | What |
+|---|---|
+| `db/schema.sql` | SQLite schema (tables, FKs, CHECKs, indexes, `invoice_totals` view) |
+| `scripts/build-db.ts` | Builds `public/demo.db` from schema + `src/data` (gitignored artifact) |
+| `scripts/check-db.ts` | Query-layer smoke test |
+| `src/data/*.ts` | Fictional seed data + all shared types (`types.ts`). Source of truth for the db |
+| `src/lib/db/queries.ts` | **The query API.** Every read and write, parameterized SQL |
+| `src/lib/db/DemoDbProvider.tsx` | Loads the db; `useDemoDb()`, `useQuery()` |
+| `src/store/demo-store.tsx` | `useDemoStore()`: the in-session actions |
+| `src/lib/format.ts` | Money, date, number formatters |
+| `src/lib/selectors.ts` | Row-level helpers: `jobsHref`, statuses, aging, `licenseStatus` |
+| `src/lib/sections.ts` | The 8 sections (home tiles + menu) |
+| `src/components/shell/*` | `Shell` (banner, top bar, menu), `PageHeader`, `Logo`, `SectionIcon` |
+| `src/components/ui/*` | UI kit (below) |
+| `src/components/home/*`, `src/components/jobs/*`, `src/app/jobs/*` | Dashboard and Jobs (foundation-owned) |
+
+## Data layer
+
+**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 127 KB) ->
+fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> queried through
+`src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
+the pristine file; that is the reset. There is no localStorage.
+
+`DemoDbProvider` wraps every page (root layout). Children render only when the database is
+ready, so a query never sees a missing db. While loading it shows the CG mark; on failure it
+shows an error card with a retry button. First load measures about 50 to 60 ms locally
+(`performance.getEntriesByName("demo-db-load")`).
+
+### Schema overview
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `meta` | key, value | `demo_today` |
+| `pms` | id, name, first_name, territory, sort_order | |
+| `stages` | id, label, position | sold ... closed |
+| `jobs` | id, number, customer, address, town, muni_id, pm_id, type, squares, shingle_item_id, stage, contract_cents | FKs to pms, municipalities, price_items, stages |
+| `job_stage_events` | (job_id, stage), reached_on | one row per stage reached |
+| `contractors` | id, name, trade, contact_name, terms_days, since | |
+| `invoices` | id, number, contractor_id, job_id, issue_date, due_date, paid_at, status, memo | CHECK: paid exactly when `paid_at` is set |
+| `invoice_lines` | (invoice_id, position), description, qty, unit, unit_cents | |
+| `invoice_totals` (view) | invoice_id, total_cents | use this for every total |
+| `price_items` | id, sku, name, category, unit, price_cents, coverage, units_per_square | Summit Supply Co. |
+| `inventory` | item_id, on_hand, reorder_point, location, last_counted | 1:1 with price_items |
+| `municipalities` | id, name, county, code_edition, permit_fee_cents, permit_turnaround_days, permit_portal | |
+| `licenses` | muni_id, name, number, issued, expiration | number must start `DEMO-` |
+| `code_notes`, `permit_steps` | (muni_id, position), text | ordered lists |
+| `inspection_requirements` | (muni_id, type), required, note | mid-roof / final / ladder |
+| `inspections` | id, muni_id, job_id, type, date, result, note | the inspection log |
+| `roles`, `permissions`, `role_permissions`, `users` | | permission matrix is `role_permissions` |
+
+Money is INTEGER cents. Dates are ISO `YYYY-MM-DD` TEXT. "Overdue" is derived
+(`status = 'due' AND due_date < demo today`), never stored.
+
+### Query API (`import { ... } from "@/lib/db/queries"`)
+
+Every function takes `db` first. Rows are camelCase and extend the types in `src/data/types.ts`.
+
+| Function | Returns |
+|---|---|
+| `getPms(db)` | `PM[]` |
+| `getJobs(db, { pm?, type?, stage?, muni?, month? })` | `JobRow[]` (Job + `pmName`, `muniName`, `shingleName`, `stageDates`), newest first. `month` = built month `YYYY-MM` |
+| `getJob(db, id)` | `JobRow \| undefined` |
+| `getPmProductionSummary(db)` | `PmSummary[]`: per PM `replace`, `repair`, `total`, `squares`, `contractCents` |
+| `getCompanyStats(db)` | `{ roofs, pmCount, squares, replace, repair, contractCents }` |
+| `getStageSummary(db, pmId?)` | `StageSummary[]`: per stage `count` (jobs there now) and `avgDays` in stage |
+| `getProductionByMonth(db)` | `MonthProduction[]`: per built month `replace`, `repair`, `squares`, `contractCents` |
+| `getInvoices(db, { contractorId?, jobId?, status? })` | `InvoiceRow[]` (Invoice + `lines`, `totalCents`, `contractorName`, `jobNumber`, `jobCustomer`, `jobAddress`, `jobTown`). `status`: `paid`, `due`, `overdue` |
+| `getInvoice(db, id)` | `InvoiceRow \| undefined` |
+| `getInvoiceTotals(db, filter?)` | `InvoiceTotals`: counts and cents for paid / due / overdue, `avgCents` |
+| `getContractors(db)`, `getContractor(db, id)` | `Contractor` |
+| `getContractorSummaries(db)`, `getContractorSummary(db, id)` | `ContractorSummary` = Contractor + InvoiceTotals |
+| `getPriceList(db)` | `PriceItem[]` |
+| `getInventory(db)` | `InventoryItemRow[]` (row + item name, sku, unit, price, `low`). `id` is the anchor `inv-<itemId>` |
+| `getMunicipalities(db)`, `getMunicipality(db, id)` | `MunicipalityRow` (license, codeNotes, permit.steps, inspections, `jobCount`) |
+| `getInspectionLog(db, { muniId?, jobId? })` | `InspectionRow[]`, newest first |
+| `getUsers(db)`, `getRoles(db)`, `getPermissions(db)` | users (with `roleName`), roles, permissions |
+| `getRolePermissions(db)` | `PermissionMatrix` (`Record<RoleId, PermissionId[]>`) |
+| `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
+| `togglePermission(db, roleId, permissionId)` | write: INSERT or DELETE one `role_permissions` row |
+| `all<T>`, `one<T>`, `exec` | low-level helpers for new queries |
+
+### Using it
+
+```tsx
+"use client";
+import { useQuery } from "@/lib/db/DemoDbProvider";
+import { getInvoices } from "@/lib/db/queries";
+import { useDemoStore } from "@/store/demo-store";
+
+const rows = useQuery((db) => getInvoices(db, { contractorId }), [contractorId]); // sync, no loading state
+const { markInvoicePaid, togglePermission } = useDemoStore();                    // writes; every useQuery re-runs
+```
+
+`useQuery(fn, deps)` re-runs when `deps` change and after any write (a `version` counter bumps).
+For a custom write: `useDemoDb().write((db) => exec(db, "UPDATE ...", { $id: id }))`.
+
+### Adding a query (section agents)
+
+1. Add a named, exported function to `src/lib/db/queries.ts`, at the end of its group.
+   **Additive only**: do not change the shape of an existing function.
+2. Bind every value: `all<Row>(db, "... WHERE x = $x", { $x: value })`. Never interpolate or
+   concatenate values into SQL. Optional filter: `($x IS NULL OR col = $x)`.
+3. Alias columns to camelCase, export the row type, and add one assertion to
+   `scripts/check-db.ts`.
+4. Need a new column or table? Add it to `db/schema.sql`, `src/data`, and `scripts/build-db.ts`
+   together, and say so in your report.
+
+**Rule: UI never reads the raw arrays in `src/data`.** The only allowed imports from `@/data`
+in UI code are types and constants (`STAGES`, `STAGE_LABELS`, `JOB_TYPE_LABELS`, `DEMO_TODAY`,
+`COMPANY`, `SUPPLIER`, and the calculator config in `rates.ts`: `PITCH_OPTIONS`, `LABOR_RATES`,
+`REPAIR_ADD_ONS`, `SHINGLE_LINE_IDS`). The one exception is `generateStaticParams`.
+
+## Dynamic routes
+
+```tsx
+// src/app/contractors/[id]/page.tsx  (server file)
+import { contractors } from "@/data/contractors";       // seed data, build time only
+export const dynamicParams = false;
+export function generateStaticParams() { return contractors.map((c) => ({ id: c.id })); }
+export default async function Page({ params }: PageProps<"/contractors/[id]">) {
+  const { id } = await params;
+  return <ContractorDetail id={id} />;                   // "use client"; queries by id
+}
+```
+
+See `src/app/jobs/[id]/page.tsx` + `src/components/jobs/JobDetail.tsx` for the full pattern.
+URL ids: jobs `1001`.., invoices `4101`.., contractors / municipalities are slugs.
+Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app/jobs/page.tsx`).
+
+## Shell
+
+- `Shell` (root layout): demo banner, sticky top bar, ☰ menu. Nothing to do per page.
+- `<PageHeader title subtitle? back? backHref? backLabel? actions? />`: "← Dashboard" link by
+  default; `back={false}` hides it; `actions` holds buttons (hidden in print).
+- `<Logo variant="full" | "compact" | "mark" tone="color" | "light" />`.
+
+## UI kit (`import { ... } from "@/components/ui"`)
+
+| Component | Props |
+|---|---|
+| `Card` | `title?`, `action?`, `padding?: "none" \| "sm" \| "md" \| "lg"`, `className?`, `id?` |
+| `StatTile` | `label`, `value`, `href` (required), `hint?`, `tone?: "light" \| "dark"`, `children?` |
+| `Button` | `variant?: "primary" \| "secondary" \| "gold"`, `size?: "sm" \| "md"` + button attributes |
+| `ButtonLink` | `href` + same `variant`, `size` |
+| `Badge` | `tone?: "gold" \| "wine" \| "solid" \| "sage" \| "rose" \| "neutral"` |
+| `StatusBadge` | `status`: paid, due, overdue, active, expiring, expired, pass, fail, ok, low, replace, repair, inactive; `label?` |
+| `DataTable<T>` | `columns: Column<T>[]`, `rows`, `rowKey`, `caption`, `rowHref?`, `footer?`, `empty?` |
+| `ConfirmDialog` | `open`, `title`, `children?`, `confirmLabel?`, `cancelLabel?`, `confirmVariant?`, `onConfirm`, `onCancel` |
+| `ComingSoon` | placeholder body |
+
+`Column<T>`: `{ key, header, cell(row), align?: "right", primary?, hideOnMobile?, className? }`.
+DataTable is a table from 640px and stacked cards below. With `rowHref` the whole row is a
+link; a button inside another cell needs `className="relative z-10"`. Use `padding="none"` on
+the surrounding Card.
+
+`ConfirmDialog` is controlled: keep `open` in state, set it false in both handlers.
+
+## Formatters (`@/lib/format`)
+
+`formatMoney(cents, { cents?: false })`, `formatMoneyCompact`, `formatNumber(n, decimals?)`,
+`formatPercent(ratio)`, `formatDate` ("Nov 20, 2026"), `formatDateShort`, `formatMonth`,
+`monthKey`, `daysBetween(from, to)`, `addDays`, `formatDays`.
+
+## Conventions
+
+- **Today is `DEMO_TODAY` ("2026-11-20").** Never `new Date()` or `Math.random()` in app code.
+- **Every count or total is a link** to its list: `jobsHref({ pm, type, stage, muni, month })`,
+  `/invoices/<id>/`, `/contractors/<id>/`, `/licensing/<id>/`, `/materials/#inv-<itemId>`.
+- **Colors are tokens only** (`globals.css` `@theme`): `wine`, `wine-dark`, `wine-deep`,
+  `wine-night`, `gold`, `gold-deep`, `gold-soft`, `rose`, `rose-soft`, `blush`, `blush-deep`,
+  `cream`, `ink`, `ink-soft`, `sage`, `sage-soft`, `champagne`. No hex in components.
+  Text on light backgrounds: `gold-deep`, not `gold` (contrast).
+- Headings are serif automatically (`h1` to `h3`); numbers in columns get the `tabular` class.
+- Minimal decoration: no pills, rings or glows behind active items. Active = color and weight.
+- Print: add `no-print` to screen-only elements. The banner, top bar, menu and footer already
+  hide. `print-plain` strips a card's border and shadow.
+- No horizontal page scroll at 390px. Internal links end with `/`.
+- Copy: professional, plain, all fictional. Supplier is "Summit Supply Co.".
+- Section agents own their route folder and `src/components/<section>/`. Do not edit shell,
+  UI kit, store, provider or existing queries; ask in your report.
