@@ -39,6 +39,10 @@ fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> quer
 `src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
 the pristine file; that is the reset. There is no localStorage.
 
+Store actions: `markInvoicePaid(id)`, `togglePermission(role, permission)` and
+`markDocumentReceived(contractorId, docType)` (renews or inserts the document dated today; status then
+re-derives from `DEMO_TODAY`, see `documentStatus` in `src/lib/selectors.ts`).
+
 `DemoDbProvider` wraps every page (root layout). Children render only when the database is
 ready, so a query never sees a missing db. While loading it shows the CG mark; on failure it
 shows an error card with a retry button. First load measures about 50 to 60 ms locally
@@ -65,6 +69,7 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `code_notes`, `permit_steps` | (muni_id, position), text | ordered lists |
 | `inspection_requirements` | (muni_id, type), required, note | mid-roof / final / ladder |
 | `inspections` | id, muni_id, job_id, inspector_id, type, date, result, note | the inspection log |
+| `contractor_required_documents`, `contractor_documents` | (contractor_id, doc_type) | Which of `w9`, `coi`, `workers_comp`, `agreement`, `license` each contractor needs; one current document per type. CHECK: only the W-9 has no `expires_on` |
 | `roles`, `permissions`, `role_permissions`, `users` | | permission matrix is `role_permissions` |
 
 Money is INTEGER cents. Dates are ISO `YYYY-MM-DD` TEXT. "Overdue" is derived
@@ -100,6 +105,10 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getPermitCoverage(db)` | `PermitCoverageRow[]`: permits and finals per municipality, with `permitRequired` |
 | `getUsers(db)`, `getRoles(db)`, `getPermissions(db)` | users (with `roleName`), roles, permissions |
 | `getRolePermissions(db)` | `PermissionMatrix` (`Record<RoleId, PermissionId[]>`) |
+| `getContractorDocuments(db, contractorId?)` | `ContractorDocRow[]`: every required document type with derived `status` (`current`, `expiring` within 30 days, `expired`, `missing`), `daysLeft`, carrier, reference. A missing type is synthesized (no row) |
+| `getComplianceIssues(db)` | `ContractorDocRow[]` that are not `current` |
+| `getComplianceSummaries(db)` | `ComplianceSummary[]`: per contractor `required`, `current`, `expiring`, `expired`, `missing`, `issues` |
+| `markDocumentReceived(db, contractorId, docType)` | write: INSERT or renew (UPDATE) the document as received today; expires in a year, W-9 never |
 | `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
 | `togglePermission(db, roleId, permissionId)` | write: INSERT or DELETE one `role_permissions` row |
 | `all<T>`, `one<T>`, `exec` | low-level helpers for new queries |
@@ -113,7 +122,7 @@ import { getInvoices } from "@/lib/db/queries";
 import { useDemoStore } from "@/store/demo-store";
 
 const rows = useQuery((db) => getInvoices(db, { contractorId }), [contractorId]); // sync, no loading state
-const { markInvoicePaid, togglePermission } = useDemoStore();                    // writes; every useQuery re-runs
+const { markInvoicePaid, markDocumentReceived, togglePermission } = useDemoStore(); // writes; every useQuery re-runs
 ```
 
 `useQuery(fn, deps)` re-runs when `deps` change and after any write (a `version` counter bumps).
