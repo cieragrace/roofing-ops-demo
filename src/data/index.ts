@@ -6,6 +6,7 @@ export * from "./company";
 export * from "./pms";
 export * from "./jobs";
 export * from "./contractors";
+export * from "./contractorDocuments";
 export * from "./invoices";
 export * from "./priceList";
 export * from "./rates";

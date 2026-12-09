@@ -37,6 +37,35 @@ CREATE TABLE contractors (
   sort_order   INTEGER NOT NULL UNIQUE
 ) WITHOUT ROWID;
 
+-- ---------------------------------------------------------------- contractor compliance
+
+-- Which document types each contractor must keep on file (a license only for trades that need one).
+CREATE TABLE contractor_required_documents (
+  contractor_id TEXT NOT NULL REFERENCES contractors (id) ON DELETE CASCADE,
+  doc_type      TEXT NOT NULL CHECK (doc_type IN ('w9', 'coi', 'workers_comp', 'agreement', 'license')),
+  PRIMARY KEY (contractor_id, doc_type)
+) WITHOUT ROWID;
+
+-- One current document per required type. A missing document is the absence of a row.
+-- Only the W-9 has no expiration; every other type renews.
+CREATE TABLE contractor_documents (
+  id            INTEGER PRIMARY KEY,
+  contractor_id TEXT NOT NULL,
+  doc_type      TEXT NOT NULL,
+  carrier       TEXT,
+  reference     TEXT,
+  is_exemption  INTEGER NOT NULL DEFAULT 0 CHECK (is_exemption IN (0, 1)),
+  received_on   TEXT NOT NULL CHECK (received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  expires_on    TEXT CHECK (expires_on IS NULL OR expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  UNIQUE (contractor_id, doc_type),
+  FOREIGN KEY (contractor_id, doc_type) REFERENCES contractor_required_documents (contractor_id, doc_type) ON DELETE CASCADE,
+  CHECK ((doc_type = 'w9') = (expires_on IS NULL)),
+  CHECK (is_exemption = 0 OR doc_type = 'workers_comp'),
+  CHECK (expires_on IS NULL OR expires_on >= received_on)
+);
+
+CREATE INDEX idx_contractor_documents_expiry ON contractor_documents (expires_on);
+
 -- ---------------------------------------------------------------- materials
 
 CREATE TABLE price_items (

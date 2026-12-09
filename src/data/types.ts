@@ -144,6 +144,33 @@ export interface InspectionLogEntry {
   note: string;
 }
 
+/** Compliance documents every contractor keeps on file. */
+export type DocType = "w9" | "coi" | "workers_comp" | "agreement" | "license";
+/** Display and sort order. */
+export const DOC_TYPES: DocType[] = ["w9", "coi", "workers_comp", "agreement", "license"];
+export const DOC_TYPE_LABELS: Record<DocType, string> = {
+  w9: "W-9",
+  coi: "Certificate of insurance",
+  workers_comp: "Workers' compensation",
+  agreement: "Subcontractor agreement",
+  license: "Contractor license",
+};
+
+export interface ContractorDocument {
+  contractorId: string;
+  docType: DocType;
+  /** Insurance carrier, for the certificate of insurance and workers' comp. */
+  carrier?: string;
+  /** Policy, license or agreement number. */
+  reference?: string;
+  /** Workers' comp only: an exemption on file instead of a certificate. */
+  isExemption?: boolean;
+  /** Received, issued or signed date. */
+  receivedOn: ISODate;
+  /** Null only for the W-9. */
+  expiresOn: ISODate | null;
+}
+
 export interface License {
   name: string;
   /** Obviously fake, e.g. "DEMO-CO-24817" */
