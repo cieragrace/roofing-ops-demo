@@ -357,6 +357,66 @@ export function getInvoiceTotals(db: Database, filter: InvoiceFilter = {}): Invo
   ) as InvoiceTotals;
 }
 
+/** Open (unpaid) AP for one contractor in one aging bucket. */
+export interface ApAgingCell {
+  contractorId: string;
+  contractorName: string;
+  bucket: "current" | "1-30" | "31-60" | "61+";
+  count: number;
+  cents: number;
+}
+
+/** Open invoices summed per contractor and aging bucket (days past due as of demo today). */
+export function getApAging(db: Database): ApAgingCell[] {
+  return all<ApAgingCell>(
+    db,
+    `SELECT c.id AS contractorId, c.name AS contractorName,
+            CASE WHEN julianday($today) - julianday(v.due_date) <= 0 THEN 'current'
+                 WHEN julianday($today) - julianday(v.due_date) <= 30 THEN '1-30'
+                 WHEN julianday($today) - julianday(v.due_date) <= 60 THEN '31-60'
+                 ELSE '61+' END AS bucket,
+            COUNT(v.id) AS count, SUM(t.total_cents) AS cents
+     FROM invoices v
+     JOIN invoice_totals t ON t.invoice_id = v.id
+     JOIN contractors c ON c.id = v.contractor_id
+     WHERE v.status = 'due'
+     GROUP BY c.id, bucket
+     ORDER BY c.sort_order`,
+    { $today: DEMO_TODAY },
+  );
+}
+
+/** What one contractor is owed for a pay week. */
+export interface PayrollDueRow {
+  contractorId: string;
+  contractorName: string;
+  trade: string;
+  /** Open invoices whose due date falls inside the week. */
+  weekCount: number;
+  weekCents: number;
+  /** Open invoices that were due before the week started. */
+  carriedCount: number;
+  carriedCents: number;
+}
+
+/** Open invoices per contractor for the pay week [weekStart, weekEnd]; later invoices are excluded. */
+export function getPayrollDue(db: Database, weekStart: string, weekEnd: string): PayrollDueRow[] {
+  return all<PayrollDueRow>(
+    db,
+    `SELECT c.id AS contractorId, c.name AS contractorName, c.trade AS trade,
+            COALESCE(SUM(v.due_date >= $start), 0) AS weekCount,
+            COALESCE(SUM(CASE WHEN v.due_date >= $start THEN t.total_cents END), 0) AS weekCents,
+            COALESCE(SUM(v.due_date < $start), 0) AS carriedCount,
+            COALESCE(SUM(CASE WHEN v.due_date < $start THEN t.total_cents END), 0) AS carriedCents
+     FROM contractors c
+     JOIN invoices v ON v.contractor_id = c.id AND v.status = 'due' AND v.due_date <= $end
+     JOIN invoice_totals t ON t.invoice_id = v.id
+     GROUP BY c.id
+     ORDER BY c.sort_order`,
+    { $start: weekStart, $end: weekEnd },
+  );
+}
+
 /* ============================================================= Contractors */
 
 const CONTRACTOR_COLUMNS = `
