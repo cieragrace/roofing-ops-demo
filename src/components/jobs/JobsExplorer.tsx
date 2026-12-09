@@ -23,11 +23,21 @@ const columns: Column<JobRow>[] = [
       </>
     ),
   },
+  {
+    key: "stage",
+    header: "Stage",
+    className: "whitespace-nowrap",
+    cell: (j) => (
+      <>
+        {STAGE_LABELS[j.stage]}
+        <span className="hidden lg:inline"> · {formatDateShort(j.stageDates[j.stage])}</span>
+      </>
+    ),
+  },
   { key: "address", header: "Address", cell: (j) => `${j.address}, ${j.town}` },
-  { key: "pm", header: "PM", cell: (j) => j.pmName },
-  { key: "type", header: "Type", cell: (j) => <StatusBadge status={j.type} /> },
-  { key: "stage", header: "Stage", cell: (j) => `${STAGE_LABELS[j.stage]} · ${formatDateShort(j.stageDates[j.stage])}` },
-  { key: "squares", header: "Squares", align: "right", cell: (j) => formatNumber(j.squares) },
+  { key: "pm", header: "PM", mobile: "hidden", className: "hidden lg:table-cell", cell: (j) => j.pmName },
+  { key: "type", header: "Type", mobile: "aside", cell: (j) => <StatusBadge status={j.type} /> },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", className: "hidden lg:table-cell", cell: (j) => formatNumber(j.squares) },
   { key: "contract", header: "Contract", align: "right", cell: (j) => formatMoney(j.contractCents, { cents: false }) },
 ];
 

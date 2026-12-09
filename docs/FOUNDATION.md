@@ -34,7 +34,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 
 ## Data layer
 
-**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 127 KB) ->
+**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 131 KB) ->
 fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> queried through
 `src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
 the pristine file; that is the reset. There is no localStorage.
@@ -54,16 +54,17 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `jobs` | id, number, customer, address, town, muni_id, pm_id, type, squares, shingle_item_id, stage, contract_cents | FKs to pms, municipalities, price_items, stages |
 | `job_stage_events` | (job_id, stage), reached_on | one row per stage reached |
 | `contractors` | id, name, trade, contact_name, terms_days, since | |
-| `invoices` | id, number, contractor_id, job_id, issue_date, due_date, paid_at, status, memo | CHECK: paid exactly when `paid_at` is set |
+| `invoices` | id, number, contractor_id, job_id, issue_date, due_date, paid_date, status, memo | CHECK: paid exactly when `paid_date` is set |
 | `invoice_lines` | (invoice_id, position), description, qty, unit, unit_cents | |
 | `invoice_totals` (view) | invoice_id, total_cents | use this for every total |
 | `price_items` | id, sku, name, category, unit, price_cents, coverage, units_per_square | Summit Supply Co. |
 | `inventory` | item_id, on_hand, reorder_point, location, last_counted | 1:1 with price_items |
-| `municipalities` | id, name, county, code_edition, permit_fee_cents, permit_turnaround_days, permit_portal | |
+| `municipalities` | id, name, county, code_edition, reroof_permit_required, permit_fee_cents, permit_turnaround_days, permit_portal | CHECK: no permit means no permit fee |
+| `inspectors` | id, muni_id, name | building inspectors per municipality |
 | `licenses` | muni_id, name, number, issued, expiration | number must start `DEMO-` |
 | `code_notes`, `permit_steps` | (muni_id, position), text | ordered lists |
 | `inspection_requirements` | (muni_id, type), required, note | mid-roof / final / ladder |
-| `inspections` | id, muni_id, job_id, type, date, result, note | the inspection log |
+| `inspections` | id, muni_id, job_id, inspector_id, type, date, result, note | the inspection log |
 | `roles`, `permissions`, `role_permissions`, `users` | | permission matrix is `role_permissions` |
 
 Money is INTEGER cents. Dates are ISO `YYYY-MM-DD` TEXT. "Overdue" is derived
@@ -81,16 +82,22 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getPmProductionSummary(db)` | `PmSummary[]`: per PM `replace`, `repair`, `total`, `squares`, `contractCents` |
 | `getCompanyStats(db)` | `{ roofs, pmCount, squares, replace, repair, contractCents }` |
 | `getStageSummary(db, pmId?)` | `StageSummary[]`: per stage `count` (jobs there now) and `avgDays` in stage |
+| `getPmStageMatrix(db)` | `PmStageCell[]`: one cell per PM and stage with `count` and `avgDays` |
 | `getProductionByMonth(db)` | `MonthProduction[]`: per built month `replace`, `repair`, `squares`, `contractCents` |
 | `getInvoices(db, { contractorId?, jobId?, status? })` | `InvoiceRow[]` (Invoice + `lines`, `totalCents`, `contractorName`, `jobNumber`, `jobCustomer`, `jobAddress`, `jobTown`). `status`: `paid`, `due`, `overdue` |
 | `getInvoice(db, id)` | `InvoiceRow \| undefined` |
 | `getInvoiceTotals(db, filter?)` | `InvoiceTotals`: counts and cents for paid / due / overdue, `avgCents` |
+| `getApAging(db)` | `ApAgingCell[]`: open AP per contractor and aging bucket |
+| `getPayrollDue(db, weekStart, weekEnd)` | `PayrollDueRow[]`: per contractor, due in the pay week and carried over |
 | `getContractors(db)`, `getContractor(db, id)` | `Contractor` |
 | `getContractorSummaries(db)`, `getContractorSummary(db, id)` | `ContractorSummary` = Contractor + InvoiceTotals |
 | `getPriceList(db)` | `PriceItem[]` |
 | `getInventory(db)` | `InventoryItemRow[]` (row + item name, sku, unit, price, `low`). `id` is the anchor `inv-<itemId>` |
-| `getMunicipalities(db)`, `getMunicipality(db, id)` | `MunicipalityRow` (license, codeNotes, permit.steps, inspections, `jobCount`) |
-| `getInspectionLog(db, { muniId?, jobId? })` | `InspectionRow[]`, newest first |
+| `getMunicipalities(db)`, `getMunicipality(db, id)` | `MunicipalityRow` (license, codeNotes, `permit.required`, permit.steps, inspections, inspectors, `jobCount`) |
+| `getInspectionLog(db, { muniId?, jobId? })` | `InspectionRow[]` (with `inspector` name), newest first |
+| `getInspectionSchedule(db, muniId?)` | the log plus upcoming finals (`result: "scheduled"`, `inspector: null`) |
+| `getPermitAudit(db)` | `PermitAuditRow[]`: jobs with a permit or inspection gap |
+| `getPermitCoverage(db)` | `PermitCoverageRow[]`: permits and finals per municipality, with `permitRequired` |
 | `getUsers(db)`, `getRoles(db)`, `getPermissions(db)` | users (with `roleName`), roles, permissions |
 | `getRolePermissions(db)` | `PermissionMatrix` (`Record<RoleId, PermissionId[]>`) |
 | `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
@@ -126,7 +133,9 @@ For a custom write: `useDemoDb().write((db) => exec(db, "UPDATE ...", { $id: id 
 **Rule: UI never reads the raw arrays in `src/data`.** The only allowed imports from `@/data`
 in UI code are types and constants (`STAGES`, `STAGE_LABELS`, `JOB_TYPE_LABELS`, `DEMO_TODAY`,
 `COMPANY`, `SUPPLIER`, and the calculator config in `rates.ts`: `PITCH_OPTIONS`, `LABOR_RATES`,
-`REPAIR_ADD_ONS`, `SHINGLE_LINE_IDS`). The one exception is `generateStaticParams`.
+`REPAIR_ADD_ONS`). The shingle lines offered in the replacement calculator are the price-list
+rows in the Shingles category that have `units_per_square`, read with `getPriceList`. The one
+exception to the rule is `generateStaticParams`, which runs at build time.
 
 ## Dynamic routes
 
@@ -152,7 +161,7 @@ Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app
   default; `back={false}` hides it; `actions` holds buttons (hidden in print).
 - `<Logo variant="full" | "compact" | "mark" tone="color" | "light" />`.
 
-## UI kit (`import { ... } from "@/components/ui"`)
+## UI kit (`src/components/ui/*`, one file per component)
 
 | Component | Props |
 |---|---|
@@ -164,12 +173,18 @@ Query-string pages must read `useSearchParams` inside `<Suspense>` (see `src/app
 | `StatusBadge` | `status`: paid, due, overdue, active, expiring, expired, pass, fail, ok, low, replace, repair, inactive; `label?` |
 | `DataTable<T>` | `columns: Column<T>[]`, `rows`, `rowKey`, `caption`, `rowHref?`, `footer?`, `empty?` |
 | `ConfirmDialog` | `open`, `title`, `children?`, `confirmLabel?`, `cancelLabel?`, `confirmVariant?`, `onConfirm`, `onCancel` |
-| `ComingSoon` | placeholder body |
 
-`Column<T>`: `{ key, header, cell(row), align?: "right", primary?, hideOnMobile?, className? }`.
-DataTable is a table from 640px and stacked cards below. With `rowHref` the whole row is a
-link; a button inside another cell needs `className="relative z-10"`. Use `padding="none"` on
-the surrounding Card.
+`Column<T>`: `{ key, header, cell(row), align?: "right", primary?, mobile?, mobileLabel?, className? }`.
+DataTable is a table from 640px and a two-line card below. `mobile` places a column in the
+card: `"title"` (line 1, after the primary column), `"aside"` (right end of line 1), `"meta"`
+(line 2, muted), `"trailing"` (right end of line 2, the amount or status) or `"hidden"`.
+By default the last right-aligned column is trailing and the rest are meta. `mobileLabel` puts a
+label before the value in the card (`true` for the header, or a shorter string). `className`
+applies to the header cell too, so `"hidden lg:table-cell"` drops a minor column on tablets.
+
+With `rowHref` the whole row is a link. Use one kind of link target per table: a row link, or
+links inside cells, never both. A button in a row-link table needs `className="relative z-10"`.
+Use `padding="none"` on the surrounding Card.
 
 `ConfirmDialog` is controlled: keep `open` in state, set it false in both handlers.
 
@@ -177,7 +192,7 @@ the surrounding Card.
 
 `formatMoney(cents, { cents?: false })`, `formatMoneyCompact`, `formatNumber(n, decimals?)`,
 `formatPercent(ratio)`, `formatDate` ("Nov 20, 2026"), `formatDateShort`, `formatMonth`,
-`monthKey`, `daysBetween(from, to)`, `addDays`, `formatDays`.
+`formatMonthShort`, `daysBetween(from, to)`, `addDays`, `formatDays`.
 
 ## Conventions
 

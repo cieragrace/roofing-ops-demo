@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
-import { lineCents, type Bid, type BidGroup } from "./bid";
+import { lineTotalCents } from "@/lib/selectors";
+import type { Bid, BidGroup } from "./bid";
 
 const GROUPS: BidGroup[] = ["Materials", "Labor", "Other"];
 
@@ -28,18 +29,21 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
           return (
             <tbody key={g}>
               <tr>
-                <th colSpan={4} scope="colgroup" className="pb-1 pt-4 text-left font-serif text-lg font-semibold text-wine">{g}</th>
+                <th colSpan={3} scope="colgroup" className="pb-1 pt-4 text-left font-serif text-lg font-semibold text-wine">{g}</th>
+                <td className="hidden sm:table-cell" />
               </tr>
               {rows.map((l) => (
                 <tr key={l.id} className="border-b border-blush-deep/70 align-top">
                   <td className="py-2 pr-2">{l.description}</td>
                   <td className="tabular px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="block text-ink-soft sm:inline">{l.unit}</span></td>
                   <td className="tabular hidden px-2 py-2 text-right sm:table-cell">{formatMoney(l.unitCents)}</td>
-                  <td className="tabular py-2 pl-2 text-right">{formatMoney(lineCents(l))}</td>
+                  <td className="tabular py-2 pl-2 text-right">{formatMoney(lineTotalCents(l))}</td>
                 </tr>
               ))}
               <tr>
-                <td colSpan={3} className="py-2 pr-2 text-right text-ink-soft">{g} subtotal</td>
+                {/* The label spans to the amount column: two columns on phones, three once Unit price shows. */}
+                <td colSpan={2} className="py-2 pr-2 text-right text-ink-soft sm:hidden">{g} subtotal</td>
+                <td colSpan={3} className="hidden py-2 pr-2 text-right text-ink-soft sm:table-cell">{g} subtotal</td>
                 <td className="tabular py-2 pl-2 text-right font-medium">{formatMoney(subtotals[g])}</td>
               </tr>
             </tbody>

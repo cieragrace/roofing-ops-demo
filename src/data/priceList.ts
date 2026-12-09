@@ -54,20 +54,6 @@ export const priceList: PriceItem[] = rows.map(
   }),
 );
 
-export const priceItemById: Record<string, PriceItem> = Object.fromEntries(priceList.map((p) => [p.id, p]));
-
-export const PRICE_CATEGORIES: PriceCategory[] = [
-  "Shingles",
-  "Underlayment",
-  "Ventilation",
-  "Flashing",
-  "Fasteners",
-  "Accessories",
-];
-
-/** The three shingle lines selectable in the bid calculators. */
-export const SHINGLE_LINE_IDS = ["ridgeline-arch", "stormcrest-ir", "aurelia-designer"] as const;
-
 // [onHand, reorderPoint, location] per item, same order as `rows`.
 const stock: [number, number, string][] = [
   [412, 150, "Bay A1"], [96, 120, "Bay A2"], [58, 40, "Bay A3"], [44, 30, "Bay A4"], [27, 30, "Bay A4"],
@@ -89,11 +75,3 @@ export const inventory: InventoryRow[] = priceList.map((item, i) => ({
   location: stock[i][2],
   lastCounted: countDates[i % countDates.length],
 }));
-
-export const inventoryByItemId: Record<string, InventoryRow> = Object.fromEntries(
-  inventory.map((r) => [r.itemId, r]),
-);
-
-export function isLowStock(row: InventoryRow): boolean {
-  return row.onHand <= row.reorderPoint;
-}

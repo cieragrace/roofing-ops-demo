@@ -14,7 +14,12 @@ import { cn } from "@/lib/cn";
 
 const FIELD = "mt-1 block h-11 w-full rounded-lg border border-blush-deep bg-cream px-3 text-[0.95rem] font-normal normal-case tracking-normal text-ink";
 const LABEL = "text-xs font-medium uppercase tracking-[0.14em] text-ink-soft";
-const ROW = "grid gap-x-4 gap-y-1 border-b border-blush-deep/70 px-4 py-3.5 last:border-b-0 target:bg-champagne/50 sm:px-6";
+// Phone: two lines (name + amount, then muted details + stock). From 640px: one table-like row.
+const ROW =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 border-b border-blush-deep/70 px-4 py-2.5 last:border-b-0 target:bg-champagne/50 sm:items-center sm:gap-y-1 sm:px-6 sm:py-3.5";
+const PRICE_COLS = "sm:grid-cols-[minmax(0,3fr)_6rem_5rem_7rem_8rem]";
+// Reorder point and the price-list link join from 1024px, where there is room for them.
+const STOCK_COLS = "sm:grid-cols-[minmax(0,3fr)_6rem_6rem_6rem] lg:grid-cols-[minmax(0,3fr)_8rem_6rem_6rem_6rem_6rem]";
 
 /** Price list and inventory for the one supplier. `?stock=low` limits both lists to low stock. */
 export function MaterialsExplorer() {
@@ -80,23 +85,29 @@ export function MaterialsExplorer() {
         {groups.length === 0 && <p className="rounded-lg border border-dashed border-blush-deep px-4 py-8 text-center text-sm text-ink-soft">No items match.</p>}
         {groups.map((g) => (
           <Card key={g.category} title={g.category} padding="none" className="scroll-mt-20 overflow-hidden">
-            <div className="hidden grid-cols-[minmax(0,3fr)_6rem_5rem_7rem_8rem] gap-x-4 border-y border-blush-deep px-6 py-2 text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft sm:grid">
+            <div className={cn("hidden gap-x-4 border-y border-blush-deep px-6 py-2 text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft sm:grid", PRICE_COLS)}>
               <span>Item</span><span>SKU</span><span>Unit</span><span className="text-right">Price</span><span className="text-right">Stock</span>
             </div>
             {g.rows.map((i) => (
-              <div key={i.id} id={`price-${i.itemId}`} className={cn(ROW, "scroll-mt-20 sm:grid-cols-[minmax(0,3fr)_6rem_5rem_7rem_8rem] sm:items-center")}>
+              <div key={i.id} id={`price-${i.itemId}`} className={cn(ROW, PRICE_COLS, "scroll-mt-20")}>
                 <div className="min-w-0">
                   <p className="font-medium text-ink">{i.name}</p>
-                  {coverage.get(i.itemId) && <p className="text-xs text-ink-soft">{coverage.get(i.itemId)}</p>}
+                  {coverage.get(i.itemId) && <p className="hidden text-xs text-ink-soft sm:block">{coverage.get(i.itemId)}</p>}
                 </div>
-                <p className="text-xs text-ink-soft sm:text-sm"><span className="sm:hidden">SKU </span>{i.sku}</p>
+                <p className="order-2 min-w-0 truncate text-sm text-ink-soft sm:order-none">
+                  {i.sku}
+                  {coverage.get(i.itemId) && <span className="sm:hidden"> · {coverage.get(i.itemId)}</span>}
+                </p>
                 <p className="hidden text-sm text-ink-soft sm:block">per {i.unit}</p>
-                <p className="tabular text-sm text-ink sm:text-right"><span className="sm:hidden text-ink-soft">Price </span>{formatMoney(i.priceCents)}<span className="text-ink-soft sm:hidden"> per {i.unit}</span></p>
-                <p className="text-sm sm:text-right">
+                <p className="tabular order-1 text-right text-sm text-ink sm:order-none">
+                  {formatMoney(i.priceCents)}
+                  <span className="text-ink-soft sm:hidden"> per {i.unit}</span>
+                </p>
+                <p className="order-3 text-right text-sm sm:order-none">
+                  {i.low && <span className="mr-2 text-xs text-gold-deep">Low</span>}
                   <Link href={`/materials/#${i.id}`} className="font-medium text-wine hover:underline">
                     {formatNumber(i.onHand)} on hand
                   </Link>
-                  {i.low && <span className="ml-2 text-xs text-gold-deep">Low</span>}
                 </p>
               </div>
             ))}
@@ -106,8 +117,8 @@ export function MaterialsExplorer() {
 
       <Card id="inventory" title="Inventory" padding="none" className="scroll-mt-20 overflow-hidden"
         action={lowOnly && <Link href="/materials/#inventory" replace scroll={false} className="text-sm font-medium text-wine hover:underline">Show all stock</Link>}>
-        <div className="hidden grid-cols-[minmax(0,3fr)_8rem_6rem_6rem_6rem_6rem] gap-x-4 border-y border-blush-deep px-6 py-2 text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft sm:grid">
-          <span>Item</span><span>Location</span><span className="text-right">On hand</span><span className="text-right">Reorder at</span><span>Status</span><span className="text-right">Price</span>
+        <div className={cn("hidden gap-x-4 border-y border-blush-deep px-6 py-2 text-[0.68rem] uppercase tracking-[0.14em] text-ink-soft sm:grid", STOCK_COLS)}>
+          <span>Item</span><span>Location</span><span className="text-right">On hand</span><span className="hidden text-right lg:block">Reorder at</span><span>Status</span><span className="hidden text-right lg:block">Price</span>
         </div>
         {visible.length === 0 && <p className="px-6 py-8 text-center text-sm text-ink-soft">No items match.</p>}
         {visible.map((i) => <InventoryRow key={i.id} item={i} />)}
@@ -118,18 +129,24 @@ export function MaterialsExplorer() {
 
 function InventoryRow({ item: i }: { item: InventoryItemRow }) {
   return (
-    <div id={i.id} className={cn(ROW, "scroll-mt-20 sm:grid-cols-[minmax(0,3fr)_8rem_6rem_6rem_6rem_6rem] sm:items-center")}>
+    <div id={i.id} className={cn(ROW, STOCK_COLS, "scroll-mt-20")}>
       <div className="min-w-0">
         <p className="font-medium text-ink">{i.name}</p>
-        <p className="text-xs text-ink-soft">{i.sku} · counted {formatDateShort(i.lastCounted)}</p>
+        <p className="hidden text-xs text-ink-soft sm:block">{i.sku} · counted {formatDateShort(i.lastCounted)}</p>
       </div>
-      <p className="text-sm text-ink-soft">{i.location}</p>
-      <p className={cn("tabular text-sm sm:text-right", i.low ? "font-semibold text-wine" : "text-ink")}>
-        <span className="text-ink-soft sm:hidden">On hand </span>{formatNumber(i.onHand)} {i.unit}
+      <p className="order-2 min-w-0 truncate text-sm text-ink-soft sm:order-none">
+        <span className="sm:hidden">{i.sku} · </span>
+        {i.location}
+        <span className="sm:hidden"> · reorder at {formatNumber(i.reorderPoint)}</span>
       </p>
-      <p className="tabular text-sm text-ink-soft sm:text-right"><span className="sm:hidden">Reorder at </span>{formatNumber(i.reorderPoint)}</p>
-      <div>{i.low ? <StatusBadge status="low" /> : <StatusBadge status="ok" />}</div>
-      <p className="text-sm sm:text-right">
+      <p className={cn("tabular order-1 text-right text-sm sm:order-none", i.low ? "font-semibold text-wine" : "text-ink")}>
+        {formatNumber(i.onHand)} {i.unit}
+      </p>
+      <p className="tabular hidden text-right text-sm text-ink-soft lg:block">{formatNumber(i.reorderPoint)}</p>
+      <div className="order-3 justify-self-end sm:order-none sm:justify-self-auto">
+        <StatusBadge status={i.low ? "low" : "ok"} />
+      </div>
+      <p className="hidden text-right text-sm lg:block">
         <Link href={`/materials/#price-${i.itemId}`} className="font-medium text-wine hover:underline">Price list</Link>
       </p>
     </div>

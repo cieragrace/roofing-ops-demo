@@ -34,8 +34,8 @@ function expiryHint(m: MunicipalityRow): string {
 
 const licenseColumns: Column<MunicipalityRow & { status: Status }>[] = [
   { key: "muni", header: "Municipality", primary: true, cell: (m) => m.name },
-  { key: "license", header: "License", cell: (m) => m.license.name },
-  { key: "number", header: "Number", cell: (m) => <span className="tabular">{m.license.number}</span> },
+  { key: "license", header: "License", mobile: "title", cell: (m) => m.license.name },
+  { key: "number", header: "Number", mobile: "hidden", className: "whitespace-nowrap", cell: (m) => <span className="tabular">{m.license.number}</span> },
   {
     key: "expires",
     header: "Expires",
@@ -45,22 +45,27 @@ const licenseColumns: Column<MunicipalityRow & { status: Status }>[] = [
       </>
     ),
   },
-  { key: "status", header: "Status", cell: (m) => <LicenseStatus status={m.status} /> },
+  { key: "status", header: "Status", mobile: "trailing", cell: (m) => <LicenseStatus status={m.status} /> },
 ];
 
 const yesNo = (required: boolean) => (required ? <span className="text-ink">Required</span> : <span className="text-ink-soft">Not required</span>);
 
 const codeColumns: Column<MunicipalityRow>[] = [
   { key: "muni", header: "Municipality", primary: true, cell: (m) => m.name },
-  { key: "edition", header: "Code edition", cell: (m) => m.codeEdition },
+  { key: "edition", header: "Code edition", mobile: "hidden", className: "hidden lg:table-cell", cell: (m) => m.codeEdition },
   {
     key: "permit",
     header: "Re-roof permit",
-    cell: (m) => `Required · ${formatMoney(m.permit.feeCents, { cents: false })} · ${m.permit.turnaroundDays} ${m.permit.turnaroundDays === 1 ? "day" : "days"}`,
+    cell: (m) =>
+      m.permit.required ? (
+        `Required · ${formatMoney(m.permit.feeCents, { cents: false })} · ${m.permit.turnaroundDays} ${m.permit.turnaroundDays === 1 ? "day" : "days"}`
+      ) : (
+        <span className="text-ink-soft">Not required · job notice only</span>
+      ),
   },
-  { key: "mid", header: "Mid-roof", cell: (m) => yesNo(m.inspections.find((i) => i.type === "mid-roof")?.required ?? false) },
-  { key: "final", header: "Final", cell: (m) => yesNo(m.inspections.find((i) => i.type === "final")?.required ?? false) },
-  { key: "ladder", header: "Ladder", cell: (m) => yesNo(m.inspections.find((i) => i.type === "ladder")?.required ?? false) },
+  { key: "mid", header: "Mid-roof", mobile: "hidden", cell: (m) => yesNo(m.inspections.find((i) => i.type === "mid-roof")?.required ?? false) },
+  { key: "final", header: "Final", mobile: "hidden", cell: (m) => yesNo(m.inspections.find((i) => i.type === "final")?.required ?? false) },
+  { key: "ladder", header: "Ladder", mobile: "hidden", cell: (m) => yesNo(m.inspections.find((i) => i.type === "ladder")?.required ?? false) },
 ];
 
 /** Licensing landing content. Filters by ?status=; render inside <Suspense>. */

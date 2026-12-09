@@ -32,7 +32,7 @@ function Toggle({ on, label, disabled, onToggle }: { on: boolean; label: string;
       onClick={onToggle}
       className="inline-flex h-11 w-11 items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
     >
-      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-wine" : "bg-blush-deep")}>
+      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-wine" : "bg-blush-deep ring-1 ring-inset ring-ink-soft/70")}>
         <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-cream shadow-sm transition-all", on ? "left-[1.125rem]" : "left-0.5")} />
       </span>
     </button>
@@ -68,11 +68,12 @@ export function UsersAdmin() {
         </button>
       ),
     },
-    { key: "email", header: "Email", hideOnMobile: true, cell: (u) => <span className="text-ink-soft">{u.email}</span> },
+    { key: "email", header: "Email", mobile: "hidden", cell: (u) => <span className="text-ink-soft">{u.email}</span> },
     { key: "role", header: "Role", cell: (u) => u.roleName },
     {
       key: "status",
       header: "Status",
+      mobile: "trailing",
       cell: (u) => (
         <span className={cn("inline-flex items-center gap-2 text-sm font-medium", u.active ? "text-sage" : "text-ink-soft")}>
           <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", u.active ? "bg-sage" : "bg-ink-soft/50")} />
@@ -95,12 +96,19 @@ export function UsersAdmin() {
 
       <div className="grid gap-4 lg:grid-cols-5 lg:gap-6">
         <Card padding="none" title="Roles and permissions" className="lg:col-span-3" action={<span className="text-sm text-ink-soft">Toggles apply instantly</span>}>
-          <div className="overflow-x-auto px-2 pb-4 sm:px-4">
-            <table className="w-full min-w-[22rem] border-collapse text-sm">
+          <div className="px-2 pb-4 sm:px-4">
+            {/* Fixed layout: every role column has the same width, so each header centers over its toggles. */}
+            <table className="w-full table-fixed border-collapse text-sm">
               <caption className="sr-only">Permissions granted to each role</caption>
+              <colgroup>
+                <col />
+                {roles.map((r) => (
+                  <col key={r.id} className="w-11 sm:w-20" />
+                ))}
+              </colgroup>
               <thead>
-                <tr className="text-[0.7rem] uppercase tracking-normal text-ink-soft sm:text-[0.68rem] sm:tracking-[0.12em]">
-                  <th scope="col" className="sticky left-0 bg-cream py-2 pl-2 text-left font-medium">
+                <tr className="text-[0.62rem] uppercase text-ink-soft sm:text-[0.68rem] sm:tracking-[0.12em]">
+                  <th scope="col" className="py-2 pl-2 text-left font-medium">
                     Permission
                   </th>
                   {roles.map((r) => (
@@ -108,7 +116,7 @@ export function UsersAdmin() {
                       key={r.id}
                       scope="col"
                       title={r.description}
-                      className={cn("w-11 px-0 py-2 text-center font-medium", selected?.roleId === r.id && "text-wine")}
+                      className={cn("px-0 py-2 text-center font-medium", selected?.roleId === r.id && "font-semibold text-wine")}
                     >
                       {ROLE_SHORT[r.id]}
                     </th>
@@ -118,7 +126,7 @@ export function UsersAdmin() {
               {groups.map((g) => (
                 <tbody key={g}>
                   <tr>
-                    <th scope="colgroup" colSpan={roles.length + 1} className="sticky left-0 pb-1 pl-2 pt-3 text-left font-serif text-lg font-semibold text-gold-deep">
+                    <th scope="colgroup" colSpan={roles.length + 1} className="pb-1 pl-2 pt-3 text-left font-serif text-lg font-semibold text-gold-deep">
                       {g}
                     </th>
                   </tr>
@@ -126,7 +134,7 @@ export function UsersAdmin() {
                     .filter((p) => p.group === g)
                     .map((p) => (
                       <tr key={p.id} className="border-t border-blush-deep/70">
-                        <th scope="row" className="sticky left-0 bg-cream py-0 pl-2 pr-2 text-left font-normal text-ink">
+                        <th scope="row" className="py-1 pl-2 pr-2 text-left font-normal leading-snug text-ink">
                           {p.label}
                         </th>
                         {roles.map((r) => (
@@ -149,7 +157,7 @@ export function UsersAdmin() {
 
         {selected && (
           <Card
-            title={`Effective permissions`}
+            title="Effective permissions"
             className="self-start lg:col-span-2"
             action={<span className="text-sm text-ink-soft">{granted.size} of {permissions.length} granted</span>}
           >

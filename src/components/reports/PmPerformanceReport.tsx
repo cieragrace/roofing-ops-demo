@@ -9,27 +9,34 @@ import { getPmProductionSummary, type PmSummary } from "@/lib/db/queries";
 import { formatMoney, formatMoneyCompact, formatNumber, formatPercent } from "@/lib/format";
 import { jobsHref } from "@/lib/selectors";
 
-const LINK = "relative z-10 text-wine hover:underline";
+const LINK = "text-wine hover:underline";
 const avg = (p: Pick<PmSummary, "contractCents" | "total">) => (p.total ? Math.round(p.contractCents / p.total) : 0);
 
 const columns: Column<PmSummary>[] = [
-  { key: "pm", header: "Project manager", primary: true, cell: (p) => p.name },
+  {
+    key: "pm",
+    header: "Project manager",
+    primary: true,
+    cell: (p) => (
+      <Link href={jobsHref({ pm: p.pmId })} className={LINK}>
+        {p.name}
+      </Link>
+    ),
+  },
   {
     key: "jobs",
     header: "Jobs",
     align: "right",
-    cell: (p) => (
-      <Link href={jobsHref({ pm: p.pmId })} className={LINK}>
-        {p.total}
-      </Link>
-    ),
+    cell: (p) => p.total,
   },
-  { key: "squares", header: "Squares", align: "right", cell: (p) => formatNumber(p.squares) },
-  { key: "avg", header: "Avg contract", align: "right", cell: (p) => formatMoney(avg(p), { cents: false }) },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (p) => formatNumber(p.squares) },
+  { key: "avg", header: "Avg contract", align: "right", mobile: "trailing", mobileLabel: "Avg", cell: (p) => formatMoney(avg(p), { cents: false }) },
   {
     key: "repair",
     header: "Repair share",
     align: "right",
+    mobile: "meta",
+    mobileLabel: "Repairs",
     cell: (p) => (
       <Link href={jobsHref({ pm: p.pmId, type: "repair" })} className={LINK}>
         {formatPercent(p.total ? p.repair / p.total : 0)} <span className="text-ink-soft">({p.repair})</span>
@@ -56,13 +63,12 @@ export function PmPerformanceReport() {
         <StatTile label="Repair share" value={formatPercent(total ? repair / total : 0)} hint={`${repair} repairs`} href={jobsHref({ type: "repair" })} />
       </div>
 
-      <Card padding="none" title="By project manager" action={<span className="text-sm text-ink-soft">Select a row to list the jobs</span>}>
+      <Card padding="none" title="By project manager" action={<span className="text-sm text-ink-soft">Select a name or repair share to list the jobs</span>}>
         <DataTable
           caption="PM performance"
           columns={columns}
           rows={pms}
           rowKey={(p) => p.pmId}
-          rowHref={(p) => jobsHref({ pm: p.pmId })}
           footer={{
             pm: "All project managers",
             jobs: total,

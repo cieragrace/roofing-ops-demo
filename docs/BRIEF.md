@@ -1,7 +1,8 @@
 # Roofing Ops Demo — Build Brief (shared by every agent)
 
 Public portfolio demo: a smaller, cleaner, **clean-room** version of a private roofing-operations
-portal. ALL data is fictional. No sign-ins, no users, no server database, no API calls, no env vars.
+portal. ALL data is fictional. No sign-ins, no server, no API calls, no env vars. The data is a
+SQLite database that runs in the browser (see Stack).
 
 ## Hard rules
 - **Clean-room.** You may READ the private production app for page layout/flow
@@ -11,9 +12,9 @@ portal. ALL data is fictional. No sign-ins, no users, no server database, no API
 - **Everything fictional**: Colorado-ish towns are fine (Lakewood, Arvada, etc.) but street
   addresses, people, companies, license numbers must be invented. Supplier = "Summit Supply Co."
   (fictional). Use obviously-fake license numbers (e.g. `DEMO-CO-24817`).
-- **Clickable, not persistent.** All interactions (Mark Paid, bid calculator, toggles) live in
-  React state (one client context store seeded from `src/data/`). Refresh = fresh demo. No
-  localStorage, no reset button.
+- **Clickable, not persistent.** Mark Paid and the permission toggles write to the in-memory
+  SQLite database; the bid calculators keep their inputs in React state. Refresh = fresh demo.
+  No localStorage, no reset button.
 - **Static export**: `next.config` `output: "export"`; dynamic routes need `generateStaticParams`
   from seed data. `npm run build` must pass with zero errors. Must deploy free to CF Pages/Vercel.
 - **Branch/commit only. Never push, never deploy.**
@@ -28,7 +29,8 @@ portal. ALL data is fictional. No sign-ins, no users, no server database, no API
 - Small, logical commits with Conventional Commit subjects (`feat(ap): add mark-paid flow`),
   imperative mood, under 72 characters, with a short body explaining *why* when useful. No "wip", "fix stuff",
   "update", or giant catch-all commits. Each commit should build.
-- End every message with a blank line + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- End every message with a blank line + a `Co-Authored-By` trailer naming the model that wrote
+  the commit (for example `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
 - Use `git -C <path>`. No remote, never push, never merge to main (the orchestrator merges with
   `--no-ff` after review so main reads like reviewed PRs).
 - No secrets, no build output, no huge binaries committed. A clear README (what it is, the

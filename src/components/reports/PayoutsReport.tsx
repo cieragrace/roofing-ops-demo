@@ -10,9 +10,9 @@ import { formatMoney, formatMoneyCompact } from "@/lib/format";
 
 const columns: Column<ContractorSummary>[] = [
   { key: "name", header: "Contractor", primary: true, cell: (c) => c.name },
-  { key: "trade", header: "Trade", cell: (c) => c.trade },
+  { key: "trade", header: "Trade", mobile: "hidden", className: "hidden md:table-cell", cell: (c) => c.trade },
   { key: "paid", header: "Paid", align: "right", cell: (c) => formatMoney(c.paidCents, { cents: false }) },
-  { key: "due", header: "Due", align: "right", cell: (c) => formatMoney(c.dueCents, { cents: false }) },
+  { key: "due", header: "Due", align: "right", mobile: "trailing", mobileLabel: true, cell: (c) => formatMoney(c.dueCents, { cents: false }) },
   {
     key: "overdue",
     header: "Overdue",
@@ -22,7 +22,8 @@ const columns: Column<ContractorSummary>[] = [
   {
     key: "split",
     header: "Paid share",
-    hideOnMobile: true,
+    mobile: "hidden",
+    className: "hidden lg:table-cell",
     cell: (c) => {
       const all = c.paidCents + c.dueCents;
       return (
@@ -32,7 +33,7 @@ const columns: Column<ContractorSummary>[] = [
       );
     },
   },
-  { key: "count", header: "Invoices", align: "right", cell: (c) => c.count },
+  { key: "count", header: "Invoices", align: "right", mobile: "hidden", cell: (c) => c.count },
 ];
 
 export function PayoutsReport() {

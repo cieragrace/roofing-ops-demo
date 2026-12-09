@@ -8,9 +8,8 @@ import {
   getPmProductionSummary,
   getProductionByMonth,
 } from "@/lib/db/queries";
-import { formatMoneyCompact, formatNumber } from "@/lib/format";
+import { formatMoneyCompact, formatMonth, formatNumber } from "@/lib/format";
 import { REPORTS } from "./ReportNav";
-import { monthLabel } from "./helpers";
 
 const DESCRIPTIONS = [
   "Roofs built each month, split into replacements and repairs. Select a month to see its jobs.",
@@ -32,7 +31,7 @@ export function ReportsHub() {
   const paid = contractors.reduce((a, c) => a + c.paidCents, 0);
 
   const stats: { value: string; hint: string }[] = [
-    { value: `${built} roofs built`, hint: busiest ? `Busiest month: ${monthLabel(busiest.month, true)} (${busiest.replace + busiest.repair})` : "" },
+    { value: `${built} roofs built`, hint: busiest ? `Busiest month: ${formatMonth(busiest.month)} (${busiest.replace + busiest.repair})` : "" },
     { value: `${pms.length} project managers`, hint: top ? `Highest contract value: ${top.firstName} (${formatMoneyCompact(top.contractCents)})` : "" },
     { value: `${formatMoneyCompact(paid)} paid`, hint: `${formatMoneyCompact(due)} still due across ${contractors.length} contractors` },
     { value: `${audit.length} open ${audit.length === 1 ? "gap" : "gaps"}`, hint: `${formatNumber(new Set(audit.map((a) => a.jobId)).size)} jobs need a permit or inspection check` },

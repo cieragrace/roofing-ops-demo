@@ -1,9 +1,9 @@
 import { addDays } from "@/lib/format";
 import { jobs } from "./jobs";
 import { createRng } from "./seed-utils";
-import type { InspectionLogEntry, InspectionRequirement, Municipality } from "./types";
+import type { InspectionLogEntry, InspectionRequirement, Job, Municipality } from "./types";
 
-// Six municipalities with INVENTED license numbers, code notes and permit steps.
+// Six municipalities with INVENTED license numbers, code notes, permit rules and inspectors.
 // Town names are real places; nothing here describes their actual requirements.
 
 type Base = Omit<Municipality, "inspectionLog">;
@@ -12,7 +12,7 @@ const insp = (midRoof: boolean, ladder: boolean, finalNote: string): InspectionR
   {
     type: "mid-roof",
     required: midRoof,
-    note: midRoof ? "Called in once underlayment and flashing are down, before shingles cover them." : "Not required. Photo documentation is accepted instead.",
+    note: midRoof ? "Called in once underlayment and flashing are down, before shingles cover them." : "Photo documentation is accepted instead.",
   },
   { type: "final", required: true, note: finalNote },
   {
@@ -35,6 +35,7 @@ const base: Base[] = [
       "Drip edge required at eaves and rakes.",
     ],
     permit: {
+      required: true,
       feeCents: 18500,
       turnaroundDays: 2,
       portal: "Online permit portal",
@@ -47,6 +48,7 @@ const base: Base[] = [
       ],
     },
     inspections: insp(true, true, "Within 10 days of completion. Permit card on site."),
+    inspectors: ["Dana Whitlock", "Reuben Okafor"],
   },
   {
     id: "arvada",
@@ -60,6 +62,7 @@ const base: Base[] = [
       "Drip edge required at eaves and rakes.",
     ],
     permit: {
+      required: true,
       feeCents: 15000,
       turnaroundDays: 1,
       portal: "Online permit portal",
@@ -71,6 +74,7 @@ const base: Base[] = [
       ],
     },
     inspections: insp(false, true, "Schedule online. Next-day slots are typical."),
+    inspectors: ["Imani Castellanos", "Walter Prescott"],
   },
   {
     id: "golden",
@@ -84,6 +88,7 @@ const base: Base[] = [
       "Historic district homes need design review before a permit is issued.",
     ],
     permit: {
+      required: true,
       feeCents: 22500,
       turnaroundDays: 5,
       portal: "In person or by email",
@@ -96,6 +101,7 @@ const base: Base[] = [
       ],
     },
     inspections: insp(true, false, "Inspector meets the crew lead on site."),
+    inspectors: ["Greta Lindahl", "Marcus Odum"],
   },
   {
     id: "littleton",
@@ -108,6 +114,7 @@ const base: Base[] = [
       "Attic ventilation must be brought to current code on full replacements.",
     ],
     permit: {
+      required: true,
       feeCents: 16500,
       turnaroundDays: 3,
       portal: "Online permit portal",
@@ -120,6 +127,7 @@ const base: Base[] = [
       ],
     },
     inspections: insp(true, true, "Ladder must extend 3 ft above the eave."),
+    inspectors: ["Soledad Rivera", "Hollis Brandt"],
   },
   {
     id: "westminster",
@@ -130,19 +138,21 @@ const base: Base[] = [
     codeNotes: [
       "Class 4 impact-rated shingles required on full replacements.",
       "Drip edge required at eaves and rakes.",
-      "Repairs under one square do not need a permit.",
+      "Like-for-like re-roofs need no permit. A job notice is filed instead.",
     ],
     permit: {
-      feeCents: 12500,
+      required: false,
+      feeCents: 0,
       turnaroundDays: 1,
-      portal: "Online permit portal",
+      portal: "Online job notice",
       steps: [
-        "Apply online. Most re-roof permits are issued the same day.",
-        "Pay the permit fee.",
+        "File the online job notice before work starts. There is no fee.",
+        "Upload photos of the underlayment and flashing.",
         "Schedule the final inspection after completion.",
       ],
     },
     inspections: insp(false, false, "Photos of underlayment and flashing must be uploaded before the visit."),
+    inspectors: ["Priya Anand", "Desmond Hale"],
   },
   {
     id: "englewood",
@@ -155,6 +165,7 @@ const base: Base[] = [
       "Ice barrier required at eaves.",
     ],
     permit: {
+      required: true,
       feeCents: 14000,
       turnaroundDays: 2,
       portal: "Online permit portal",
@@ -166,6 +177,7 @@ const base: Base[] = [
       ],
     },
     inspections: insp(true, true, "Same-week scheduling. Permit card on site."),
+    inspectors: ["Nora Fitzgerald", "Tomas Beaumont"],
   },
 ];
 
@@ -178,18 +190,25 @@ const FAIL_NOTES = [
 function buildLog(): InspectionLogEntry[] {
   const rng = createRng(780);
   const midRoofMunis = new Set(base.filter((m) => m.inspections[0].required).map((m) => m.id));
+  const inspectors = new Map(base.map((m) => [m.id, m.inspectors]));
+  // Each municipality's inspectors take jobs in turn, by job number.
+  const inspectorFor = (job: Job) => {
+    const names = inspectors.get(job.muniId) ?? [];
+    return names[Number(job.id) % names.length];
+  };
   const entries: Omit<InspectionLogEntry, "id">[] = [];
 
   for (const job of jobs) {
     const { built, inspected } = job.stageDates;
+    const inspector = inspectorFor(job);
     if (built && job.type === "replace" && midRoofMunis.has(job.muniId)) {
-      entries.push({ muniId: job.muniId, jobId: job.id, type: "mid-roof", date: built, result: "pass", note: "Underlayment and flashing approved." });
+      entries.push({ muniId: job.muniId, jobId: job.id, type: "mid-roof", date: built, result: "pass", inspector, note: "Underlayment and flashing approved." });
     }
     if (inspected) {
       if (rng.next() < 0.14 && inspected > (built as string)) {
-        entries.push({ muniId: job.muniId, jobId: job.id, type: "final", date: addDays(inspected, -1), result: "fail", note: rng.pick(FAIL_NOTES) });
+        entries.push({ muniId: job.muniId, jobId: job.id, type: "final", date: addDays(inspected, -1), result: "fail", inspector, note: rng.pick(FAIL_NOTES) });
       }
-      entries.push({ muniId: job.muniId, jobId: job.id, type: "final", date: inspected, result: "pass", note: "Final approved. Permit closed." });
+      entries.push({ muniId: job.muniId, jobId: job.id, type: "final", date: inspected, result: "pass", inspector, note: "Final approved. Permit closed." });
     }
   }
 

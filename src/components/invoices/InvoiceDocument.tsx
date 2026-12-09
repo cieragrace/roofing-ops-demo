@@ -28,7 +28,7 @@ export function InvoiceDocument({ id }: { id: string }) {
   const { markInvoicePaid } = useDemoStore();
   const [confirming, setConfirming] = useState(false);
 
-  if (!invoice) {
+  if (!invoice || !contractor) {
     return <p className="rounded-lg border border-dashed border-blush-deep px-4 py-8 text-center text-sm text-ink-soft">Invoice not found.</p>;
   }
 
@@ -64,8 +64,18 @@ export function InvoiceDocument({ id }: { id: string }) {
         aria-label={`Invoice ${invoice.number}`}
         className="mx-auto w-full max-w-[8.5in] rounded-sm bg-white p-5 text-ink shadow-card sm:min-h-[11in] sm:p-12 print:min-h-0 print:max-w-none print:p-0 print:shadow-none"
       >
-        <header className="flex flex-wrap items-start justify-between gap-6 border-b border-blush-deep pb-6">
-          <Logo variant="compact" />
+        {/* The contractor issued this invoice, so their name is the letterhead. */}
+        <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5 border-b border-blush-deep pb-6">
+          <div className="min-w-0">
+            <p className="font-serif text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">{invoice.contractorName}</p>
+            <address className="mt-1.5 text-sm not-italic leading-relaxed text-ink-soft">
+              {contractor.trade}
+              <br />
+              {contractor.address}, {contractor.cityLine}
+              <br />
+              {contractor.phone} · {contractor.email}
+            </address>
+          </div>
           <div className="text-left sm:text-right">
             <h1 className="text-4xl font-semibold leading-none text-wine">Invoice</h1>
             <p className="tabular mt-1.5 text-sm font-medium text-ink">{invoice.number}</p>
@@ -81,20 +91,7 @@ export function InvoiceDocument({ id }: { id: string }) {
 
         <section className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
-            <h2 className="text-[0.65rem] font-sans font-medium uppercase tracking-[0.16em] text-ink-soft">From</h2>
-            <p className="mt-1 font-medium">{invoice.contractorName}</p>
-            {contractor && (
-              <address className="mt-0.5 text-sm not-italic leading-relaxed text-ink-soft">
-                {contractor.address}
-                <br />
-                {contractor.cityLine}
-                <br />
-                {contractor.email}
-              </address>
-            )}
-          </div>
-          <div>
-            <h2 className="text-[0.65rem] font-sans font-medium uppercase tracking-[0.16em] text-ink-soft">Bill to</h2>
+            <h2 className="font-sans text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ink-soft">Bill to</h2>
             <p className="mt-1 font-medium">{COMPANY.name}</p>
             <address className="mt-0.5 text-sm not-italic leading-relaxed text-ink-soft">
               {COMPANY.address}
@@ -103,6 +100,19 @@ export function InvoiceDocument({ id }: { id: string }) {
               <br />
               {COMPANY.email}
             </address>
+          </div>
+          <div>
+            <h2 className="font-sans text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ink-soft">Job site</h2>
+            <p className="mt-1 font-medium">
+              <Link href={`/jobs/${invoice.jobId}/`} className="text-wine hover:underline">
+                {invoice.jobAddress}
+              </Link>
+            </p>
+            <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">
+              {invoice.jobTown}, CO
+              <br />
+              {invoice.jobCustomer}
+            </p>
           </div>
         </section>
 
@@ -116,14 +126,6 @@ export function InvoiceDocument({ id }: { id: string }) {
             </Link>
           </Meta>
         </dl>
-
-        <p className="mt-4 text-sm">
-          <span className="text-ink-soft">Job address: </span>
-          <Link href={`/jobs/${invoice.jobId}/`} className="text-wine hover:underline">
-            {invoice.jobAddress}, {invoice.jobTown}
-          </Link>
-          <span className="text-ink-soft"> ({invoice.jobCustomer})</span>
-        </p>
 
         <table className="mt-6 w-full border-collapse text-sm">
           <caption className="sr-only">Invoice line items</caption>
@@ -167,8 +169,13 @@ export function InvoiceDocument({ id }: { id: string }) {
           </p>
         )}
         <p className="mt-6 text-xs text-ink-soft">
-          {paid ? `Paid in full on ${formatDate(invoice.paidDate)}.` : `Payment terms: due ${formatDate(invoice.dueDate)}.`} Demo document with fictional data.
+          {paid ? `Paid in full on ${formatDate(invoice.paidDate)}.` : `Payment terms: Net ${contractor.termsDays}. Due ${formatDate(invoice.dueDate)}.`}
         </p>
+
+        <footer className="mt-10 flex items-center gap-3 border-t border-blush-deep pt-4 text-xs text-ink-soft">
+          <Logo variant="mark" className="[&_svg]:h-7" />
+          <p>Received by {COMPANY.name} · demo document, all data fictional</p>
+        </footer>
       </article>
 
       <ConfirmDialog

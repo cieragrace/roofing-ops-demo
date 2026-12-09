@@ -66,11 +66,23 @@ CREATE TABLE municipalities (
   name                   TEXT NOT NULL UNIQUE,
   county                 TEXT NOT NULL,
   code_edition           TEXT NOT NULL,
+  -- 0 where a re-roof needs no permit (the municipality takes a job notice instead).
+  reroof_permit_required INTEGER NOT NULL CHECK (reroof_permit_required IN (0, 1)),
   permit_fee_cents       INTEGER NOT NULL CHECK (permit_fee_cents >= 0),
   permit_turnaround_days INTEGER NOT NULL CHECK (permit_turnaround_days >= 0),
   permit_portal          TEXT NOT NULL,
-  sort_order             INTEGER NOT NULL UNIQUE
+  sort_order             INTEGER NOT NULL UNIQUE,
+  -- No permit means no permit fee.
+  CHECK (reroof_permit_required = 1 OR permit_fee_cents = 0)
 ) WITHOUT ROWID;
+
+-- Building inspectors, each working for one municipality.
+CREATE TABLE inspectors (
+  id      INTEGER PRIMARY KEY,
+  muni_id TEXT NOT NULL REFERENCES municipalities (id) ON DELETE CASCADE,
+  name    TEXT NOT NULL,
+  UNIQUE (muni_id, name)
+);
 
 CREATE TABLE licenses (
   id         INTEGER PRIMARY KEY,
@@ -145,13 +157,14 @@ CREATE INDEX idx_stage_events_stage ON job_stage_events (stage, reached_on);
 
 -- Inspection log (what actually happened on a job).
 CREATE TABLE inspections (
-  id      TEXT PRIMARY KEY,
-  muni_id TEXT NOT NULL REFERENCES municipalities (id),
-  job_id  TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
-  type    TEXT NOT NULL CHECK (type IN ('mid-roof', 'final', 'ladder')),
-  date    TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  result  TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
-  note    TEXT NOT NULL
+  id           TEXT PRIMARY KEY,
+  muni_id      TEXT NOT NULL REFERENCES municipalities (id),
+  job_id       TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+  inspector_id INTEGER NOT NULL REFERENCES inspectors (id),
+  type         TEXT NOT NULL CHECK (type IN ('mid-roof', 'final', 'ladder')),
+  date         TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  result       TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
+  note         TEXT NOT NULL
 ) WITHOUT ROWID;
 
 CREATE INDEX idx_inspections_muni ON inspections (muni_id, date);
@@ -166,12 +179,13 @@ CREATE TABLE invoices (
   job_id        TEXT NOT NULL REFERENCES jobs (id),
   issue_date    TEXT NOT NULL CHECK (issue_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   due_date      TEXT NOT NULL,
-  paid_at       TEXT,
+  paid_date     TEXT,
   status        TEXT NOT NULL CHECK (status IN ('paid', 'due')),
   memo          TEXT,
   CHECK (due_date >= issue_date),
   -- An invoice is paid exactly when it has a paid date.
-  CHECK ((status = 'paid') = (paid_at IS NOT NULL))
+  CHECK ((status = 'paid') = (paid_date IS NOT NULL)),
+  CHECK (paid_date IS NULL OR paid_date >= issue_date)
 ) WITHOUT ROWID;
 
 CREATE INDEX idx_invoices_contractor ON invoices (contractor_id, status);
@@ -189,8 +203,9 @@ CREATE TABLE invoice_lines (
 ) WITHOUT ROWID;
 
 -- Invoice totals in cents, so every report sums the same way.
+-- Each line is rounded to whole cents first, then summed (the same order the UI uses).
 CREATE VIEW invoice_totals AS
-SELECT invoice_id, CAST(ROUND(SUM(qty * unit_cents)) AS INTEGER) AS total_cents
+SELECT invoice_id, SUM(CAST(ROUND(qty * unit_cents) AS INTEGER)) AS total_cents
 FROM invoice_lines
 GROUP BY invoice_id;
 

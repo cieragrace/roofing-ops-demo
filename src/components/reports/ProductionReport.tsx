@@ -6,18 +6,27 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatTile } from "@/components/ui/StatTile";
 import { useQuery } from "@/lib/db/DemoDbProvider";
 import { getProductionByMonth, type MonthProduction } from "@/lib/db/queries";
-import { formatMoney, formatMoneyCompact, formatNumber } from "@/lib/format";
+import { formatMoney, formatMoneyCompact, formatMonth, formatMonthShort, formatNumber } from "@/lib/format";
 import { jobsHref } from "@/lib/selectors";
-import { monthLabel } from "./helpers";
 
-const LINK = "relative z-10 text-wine hover:underline";
+const LINK = "text-wine hover:underline";
 
 const columns: Column<MonthProduction>[] = [
-  { key: "month", header: "Month", primary: true, cell: (m) => monthLabel(m.month, true) },
+  {
+    key: "month",
+    header: "Month",
+    primary: true,
+    cell: (m) => (
+      <Link href={jobsHref({ month: m.month })} className={LINK}>
+        {formatMonth(m.month)}
+      </Link>
+    ),
+  },
   {
     key: "replace",
     header: "Replacements",
     align: "right",
+    mobileLabel: "Replace",
     cell: (m) => (
       <Link href={jobsHref({ month: m.month, type: "replace" })} className={LINK}>
         {m.replace}
@@ -28,13 +37,14 @@ const columns: Column<MonthProduction>[] = [
     key: "repair",
     header: "Repairs",
     align: "right",
+    mobileLabel: "Repair",
     cell: (m) => (
       <Link href={jobsHref({ month: m.month, type: "repair" })} className={LINK}>
         {m.repair}
       </Link>
     ),
   },
-  { key: "squares", header: "Squares", align: "right", cell: (m) => formatNumber(m.squares) },
+  { key: "squares", header: "Squares", align: "right", mobile: "hidden", cell: (m) => formatNumber(m.squares) },
   { key: "contract", header: "Contract value", align: "right", cell: (m) => formatMoney(m.contractCents, { cents: false }) },
 ];
 
@@ -73,7 +83,7 @@ export function ProductionReport() {
               <li key={m.month} className="min-w-0 flex-1">
                 <Link
                   href={jobsHref({ month: m.month })}
-                  aria-label={`${monthLabel(m.month, true)}: ${m.replace} replacements and ${m.repair} repairs`}
+                  aria-label={`${formatMonth(m.month)}: ${m.replace} replacements and ${m.repair} repairs`}
                   className="group flex h-full flex-col items-center justify-end"
                 >
                   <span className="tabular mb-1 text-xs font-medium text-ink group-hover:text-wine sm:text-sm">{total}</span>
@@ -92,7 +102,7 @@ export function ProductionReport() {
         <ul className="mt-2 flex gap-1 sm:gap-3" aria-hidden="true">
           {months.map((m) => (
             <li key={m.month} className="min-w-0 flex-1 text-center text-[0.65rem] text-ink-soft sm:text-xs">
-              {monthLabel(m.month)}
+              {formatMonthShort(m.month)}
             </li>
           ))}
         </ul>
@@ -104,7 +114,6 @@ export function ProductionReport() {
           columns={columns}
           rows={[...months].reverse()}
           rowKey={(m) => m.month}
-          rowHref={(m) => jobsHref({ month: m.month })}
           footer={{
             month: "Total",
             replace: months.reduce((a, m) => a + m.replace, 0),

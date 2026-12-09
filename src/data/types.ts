@@ -7,10 +7,8 @@ export type Cents = number;
 
 /** The demo's fixed "today". Never use `new Date()` for business logic. */
 export const DEMO_TODAY: ISODate = "2026-11-20";
-export const DEMO_YEAR = 2026;
 
 export type JobType = "replace" | "repair";
-export const JOB_TYPES: readonly JobType[] = ["replace", "repair"];
 export const JOB_TYPE_LABELS: Record<JobType, string> = {
   replace: "Replacement",
   repair: "Repair",
@@ -141,6 +139,8 @@ export interface InspectionLogEntry {
   type: InspectionType;
   date: ISODate;
   result: InspectionResult;
+  /** Name of one of the municipality's inspectors. */
+  inspector: string;
   note: string;
 }
 
@@ -160,12 +160,16 @@ export interface Municipality {
   codeEdition: string;
   codeNotes: string[];
   permit: {
+    /** False where a re-roof needs no permit; `feeCents` is then 0. */
+    required: boolean;
     feeCents: Cents;
     turnaroundDays: number;
     portal: string;
     steps: string[];
   };
   inspections: InspectionRequirement[];
+  /** The municipality's building inspectors (fictional). */
+  inspectors: string[];
   inspectionLog: InspectionLogEntry[];
 }
 

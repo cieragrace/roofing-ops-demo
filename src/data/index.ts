@@ -1,6 +1,5 @@
-// Single import point for seed data: `import { jobs, pms, type Job } from "@/data"`.
-// Invoices and the permission matrix are MUTABLE in-session: read those from
-// `useDemoStore()` in components, not from here.
+// Single import point for the seed data, used by scripts/build-db.ts and scripts/check-db.ts.
+// App code reads the database through src/lib/db/queries.ts, never these arrays.
 
 export * from "./types";
 export * from "./company";

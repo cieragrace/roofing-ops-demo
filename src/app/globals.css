@@ -50,9 +50,14 @@
     font-variant-numeric: lining-nums;
   }
 
+  /* Wine passes 3:1 against blush and cream; gold does not. Dark panels opt into a light ring. */
   :focus-visible {
-    outline: 2px solid var(--color-gold);
+    outline: 2px solid var(--color-wine);
     outline-offset: 2px;
+  }
+
+  .focus-light :focus-visible {
+    outline-color: var(--color-gold-soft);
   }
 }
 

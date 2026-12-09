@@ -47,6 +47,7 @@ interface InvoiceLike {
   dueDate: ISODate;
 }
 
+/** Quantity times unit price, rounded to whole cents. Used for invoice lines and bid lines. */
 export function lineTotalCents(line: { qty: number; unitCents: number }): number {
   return Math.round(line.qty * line.unitCents);
 }

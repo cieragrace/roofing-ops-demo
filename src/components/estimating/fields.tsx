@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const INPUT =
-  "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-blush-deep bg-white px-3 text-ink tabular placeholder:text-ink-soft/60 focus:border-wine focus:outline-none";
+  "min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-blush-deep bg-white px-3 text-ink tabular placeholder:text-ink-soft focus:border-wine";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -100,7 +100,7 @@ export function Stepper({
           step={step}
           value={value}
           onChange={(e) => set(Number.isNaN(e.target.valueAsNumber) ? 0 : e.target.valueAsNumber)}
-          className="tabular h-11 w-16 rounded-lg border border-blush-deep bg-white text-center text-ink focus:border-wine focus:outline-none"
+          className="tabular h-11 w-16 rounded-lg border border-blush-deep bg-white text-center text-ink focus:border-wine"
         />
         <button type="button" className={btn} aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => set(value + step)}>+</button>
       </div>

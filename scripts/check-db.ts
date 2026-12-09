@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
-import { invoices, jobs, municipalities, pms, priceList, users } from "../src/data";
+import { contractors, invoices, jobs, municipalities, permissions, pms, priceList, roles, users } from "../src/data";
 import * as q from "../src/lib/db/queries";
 
 async function main() {
@@ -37,12 +37,24 @@ async function main() {
 
   assert.equal(q.getInvoices(db).length, invoices.length);
   assert.equal(q.getContractorSummaries(db).reduce((a, c) => a + c.count, 0), invoices.length);
+  assert.equal(q.getContractors(db).length, contractors.length);
+  for (const c of contractors) {
+    assert.equal(q.getContractor(db, c.id)?.name, c.name);
+    assert.equal(q.getContractorSummary(db, c.id)?.count, q.getInvoices(db, { contractorId: c.id }).length);
+  }
+  // Invoice totals are integer cents and match the line items.
+  for (const inv of q.getInvoices(db)) {
+    assert.ok(Number.isInteger(inv.totalCents));
+    assert.equal(inv.totalCents, inv.lines.reduce((n, l) => n + Math.round(l.qty * l.unitCents), 0));
+  }
   assert.equal(q.getPriceList(db).length, priceList.length);
   assert.equal(q.getInventory(db).length, priceList.length);
   assert.equal(q.getMunicipalities(db).length, municipalities.length);
   assert.equal(q.getMunicipality(db, "golden")?.permit.steps.length, 5);
   assert.equal(q.getInspectionLog(db).length, municipalities.reduce((a, m) => a + m.inspectionLog.length, 0));
   assert.equal(q.getUsers(db).length, users.length);
+  assert.equal(q.getRoles(db).length, roles.length);
+  assert.equal(q.getPermissions(db).length, permissions.length);
 
   // AP aging buckets add up to everything unpaid; payroll rows never exceed it.
   const aging = q.getApAging(db);
@@ -73,7 +85,18 @@ async function main() {
   assert.deepEqual(q.getRolePermissions(db).crew, start);
 
   // Constraints hold: a paid invoice must have a paid date.
-  assert.throws(() => db.run("UPDATE invoices SET paid_at = NULL WHERE id = $id", { $id: due.id }));
+  assert.throws(() => db.run("UPDATE invoices SET paid_date = NULL WHERE id = $id", { $id: due.id }));
+
+  // Permit rules and inspectors come from the database.
+  const munis = q.getMunicipalities(db);
+  assert.ok(munis.some((m) => !m.permit.required), "one municipality should not require a re-roof permit");
+  assert.ok(munis.every((m) => m.permit.required || m.permit.feeCents === 0));
+  for (const m of munis) {
+    assert.ok(q.getInspectionLog(db, { muniId: m.id }).every((r) => m.inspectors.includes(r.inspector)));
+  }
+  const noPermit = new Set(munis.filter((m) => !m.permit.required).map((m) => m.id));
+  assert.ok(q.getPermitAudit(db).every((r) => r.issue !== "no-permit" || !noPermit.has(r.muniId)));
+  assert.ok(q.getInspectionSchedule(db).every((r) => (r.result === "scheduled") === (r.inspector === null)));
 
   // Licensing and report additions.
   assert.equal(q.getInspectionSchedule(db).length, q.getInspectionLog(db).length + q.getJobs(db, { stage: "built" }).length);

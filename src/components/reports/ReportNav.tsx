@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 
 export const REPORTS = [
   { href: "/reports/production/", label: "Production by month", short: "Production" },
-  { href: "/reports/pm-performance/", label: "PM performance", short: "PM performance" },
+  { href: "/reports/pm-performance/", label: "PM performance", short: "By PM" },
   { href: "/reports/contractor-payouts/", label: "Contractor payouts", short: "Payouts" },
   { href: "/reports/permit-audit/", label: "Permit audit", short: "Permit audit" },
 ] as const;
