@@ -108,7 +108,7 @@ export function buildReplacement(input: ReplacementInput, prices: PriceItem[]): 
   };
   const m = pitch.multiplier;
   labor("install", `Install labor, ${pitch.label}`, sq, "square", Math.round(LABOR_RATES.installPerSquareCents * m));
-  labor("tearoff", `Tear-off, ${input.layers} ${input.layers === 1 ? "layer" : "layers"}`, sq * input.layers, "square-layer", Math.round(LABOR_RATES.tearOffPerSquarePerLayerCents * m));
+  labor("tearoff", `Tear-off, ${input.layers} ${input.layers === 1 ? "layer" : "layers"}`, sq * input.layers, "square‑layer", Math.round(LABOR_RATES.tearOffPerSquarePerLayerCents * m));
   if (sq > 0) {
     lines.push({ id: "disposal", group: "Other", description: "Dumpster and disposal", qty: 1, unit: "flat", unitCents: LABOR_RATES.disposalFlatCents });
     lines.push({ id: "permit", group: "Other", description: "Permit allowance", qty: 1, unit: "flat", unitCents: LABOR_RATES.permitAllowanceCents });

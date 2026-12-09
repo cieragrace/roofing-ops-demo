@@ -27,7 +27,7 @@ import { jobsHref, productionHref } from "@/lib/selectors";
 
 const LINK = "text-wine hover:underline";
 const TILE = "break-inside-avoid print:bg-white print:shadow-none";
-const avgTicket = (cents: number, built: number) => (built ? formatMoney(Math.round(cents / built), { cents: false }) : "—");
+const avgTicket = (cents: number, built: number) => (built ? formatMoney(Math.round(cents / built), { cents: false }) : "–");
 
 function pmColumns(period: string): Column<PmProductionRow>[] {
   return [
@@ -146,7 +146,7 @@ export function ProductionSummary() {
           <StatTile label="Squares built" value={formatNumber(squares)} hint="Replaced and repaired" href={jobsHref({ built: period })} className={TILE} />
           <StatTile label="Revenue built" value={formatMoneyCompact(revenue)} hint="Contract value of roofs built" href={jobsHref({ built: period })} className={TILE} />
           <StatTile label="Average ticket" value={avgTicket(revenue, built)} hint="Revenue built per roof" href={jobsHref({ built: period })} className={TILE} />
-          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "—"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} className={TILE} />
+          <StatTile label="Repair share" value={built ? formatPercent(repairs / built) : "–"} hint={`${repairs} of ${built} roofs built`} href={jobsHref({ built: period, type: "repair" })} className={TILE} />
         </div>
 
         <Card

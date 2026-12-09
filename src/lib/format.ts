@@ -50,16 +50,16 @@ function parts(iso: string): { y: number; m: number; d: number } {
   return { y, m, d };
 }
 
-/** "2026-11-20" -> "Nov 20, 2026". Empty/undefined -> "—". */
+/** "2026-11-20" -> "Nov 20, 2026". Empty/undefined -> "–". */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const { y, m, d } = parts(iso);
   return `${MONTHS_SHORT[m - 1]} ${d}, ${y}`;
 }
 
 /** "2026-11-20" -> "Nov 20". */
 export function formatDateShort(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const { m, d } = parts(iso);
   return `${MONTHS_SHORT[m - 1]} ${d}`;
 }
