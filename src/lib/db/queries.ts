@@ -566,3 +566,126 @@ export function togglePermission(db: Database, roleId: RoleId, permissionId: Per
   if (has) exec(db, `DELETE FROM role_permissions WHERE role_id = $role AND permission_id = $perm`, p);
   else exec(db, `INSERT INTO role_permissions (role_id, permission_id) VALUES ($role, $perm)`, p);
 }
+
+/* ============================================ Licensing and report additions */
+
+export type ScheduledInspectionResult = InspectionLogEntry["result"] | "scheduled";
+
+/** A logged inspection, or a final inspection still waiting to happen. */
+export interface InspectionScheduleRow extends Omit<InspectionRow, "result"> {
+  result: ScheduledInspectionResult;
+}
+
+/**
+ * The inspection log plus upcoming final inspections: every job that is built
+ * but not yet inspected shows a "scheduled" final a few days after today.
+ * Newest first. Optionally limited to one municipality.
+ */
+export function getInspectionSchedule(db: Database, muniId?: string | null): InspectionScheduleRow[] {
+  return all<InspectionScheduleRow>(
+    db,
+    `SELECT i.id, i.muni_id AS muniId, i.job_id AS jobId, i.type, i.date, i.result, i.note,
+            j.number AS jobNumber, j.address AS jobAddress, m.name AS muniName
+     FROM inspections i
+     JOIN jobs j ON j.id = i.job_id
+     JOIN municipalities m ON m.id = i.muni_id
+     WHERE ($muni IS NULL OR i.muni_id = $muni)
+     UNION ALL
+     SELECT 'sched-' || j.id, j.muni_id, j.id, 'final',
+            date($today, '+' || (1 + (CAST(j.id AS INTEGER) % 5)) || ' day'),
+            'scheduled', 'Final inspection scheduled.',
+            j.number, j.address, m.name
+     FROM jobs j JOIN municipalities m ON m.id = j.muni_id
+     WHERE j.stage = 'built' AND ($muni IS NULL OR j.muni_id = $muni)
+     ORDER BY 5 DESC, 1`,
+    { $muni: muniId, $today: DEMO_TODAY },
+  );
+}
+
+export type PermitAuditIssue = "no-permit" | "no-mid-roof" | "no-final" | "failed-final";
+
+export interface PermitAuditRow {
+  jobId: string;
+  jobNumber: string;
+  customer: string;
+  address: string;
+  town: string;
+  muniId: string;
+  muniName: string;
+  pmId: string;
+  pmName: string;
+  stage: Stage;
+  issue: PermitAuditIssue;
+  /** Date the problem started (sold, built, or the failed inspection). */
+  sinceDate: string;
+  /** Whole days from that date to the demo's today. */
+  daysOpen: number;
+}
+
+/**
+ * Jobs with a permit or inspection gap:
+ *  no-permit    sold more than 7 days ago, no permit pulled yet
+ *  no-mid-roof  replacement built in a municipality that requires a mid-roof inspection, none logged
+ *  no-final     built, and no final inspection logged
+ *  failed-final failed a final inspection and has not passed since
+ */
+export function getPermitAudit(db: Database): PermitAuditRow[] {
+  const cols = `j.id AS jobId, j.number AS jobNumber, j.customer, j.address, j.town,
+                j.muni_id AS muniId, m.name AS muniName, j.pm_id AS pmId, p.name AS pmName, j.stage`;
+  const from = `FROM jobs j JOIN municipalities m ON m.id = j.muni_id JOIN pms p ON p.id = j.pm_id`;
+  return all<PermitAuditRow>(
+    db,
+    `SELECT * FROM (
+       SELECT ${cols}, 'no-permit' AS issue, s.reached_on AS sinceDate,
+              CAST(julianday($today) - julianday(s.reached_on) AS INTEGER) AS daysOpen
+       ${from} JOIN job_stage_events s ON s.job_id = j.id AND s.stage = 'sold'
+       WHERE j.stage = 'sold' AND s.reached_on <= date($today, '-7 day')
+       UNION ALL
+       SELECT ${cols}, 'no-mid-roof', b.reached_on,
+              CAST(julianday($today) - julianday(b.reached_on) AS INTEGER)
+       ${from} JOIN job_stage_events b ON b.job_id = j.id AND b.stage = 'built'
+       JOIN inspection_requirements r ON r.muni_id = j.muni_id AND r.type = 'mid-roof' AND r.required = 1
+       WHERE j.type = 'replace'
+         AND NOT EXISTS (SELECT 1 FROM inspections i WHERE i.job_id = j.id AND i.type = 'mid-roof')
+       UNION ALL
+       SELECT ${cols}, 'no-final', b.reached_on,
+              CAST(julianday($today) - julianday(b.reached_on) AS INTEGER)
+       ${from} JOIN job_stage_events b ON b.job_id = j.id AND b.stage = 'built'
+       WHERE NOT EXISTS (SELECT 1 FROM inspections i WHERE i.job_id = j.id AND i.type = 'final')
+       UNION ALL
+       SELECT ${cols}, 'failed-final', f.date,
+              CAST(julianday($today) - julianday(f.date) AS INTEGER)
+       ${from} JOIN inspections f ON f.job_id = j.id AND f.type = 'final' AND f.result = 'fail'
+       WHERE NOT EXISTS (SELECT 1 FROM inspections i
+                         WHERE i.job_id = j.id AND i.type = 'final' AND i.result = 'pass' AND i.date >= f.date)
+     ) ORDER BY daysOpen DESC, jobNumber`,
+    { $today: DEMO_TODAY },
+  );
+}
+
+export interface PermitCoverageRow {
+  muniId: string;
+  muniName: string;
+  jobs: number;
+  /** Jobs that reached the permitted stage. */
+  permitted: number;
+  /** Jobs with at least one passed final inspection. */
+  finalsPassed: number;
+  /** Failed inspections logged. */
+  failures: number;
+}
+
+/** Permit and inspection coverage per municipality. */
+export function getPermitCoverage(db: Database): PermitCoverageRow[] {
+  return all<PermitCoverageRow>(
+    db,
+    `SELECT m.id AS muniId, m.name AS muniName,
+            (SELECT COUNT(*) FROM jobs j WHERE j.muni_id = m.id) AS jobs,
+            (SELECT COUNT(*) FROM jobs j JOIN job_stage_events e ON e.job_id = j.id AND e.stage = 'permitted'
+              WHERE j.muni_id = m.id) AS permitted,
+            (SELECT COUNT(DISTINCT i.job_id) FROM inspections i
+              WHERE i.muni_id = m.id AND i.type = 'final' AND i.result = 'pass') AS finalsPassed,
+            (SELECT COUNT(*) FROM inspections i WHERE i.muni_id = m.id AND i.result = 'fail') AS failures
+     FROM municipalities m ORDER BY m.sort_order`,
+  );
+}
