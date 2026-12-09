@@ -37,7 +37,7 @@ export interface Column<T> {
 }
 
 /** Links inside cells get a 40px hit area without changing how they look. The stretched row link (data-row) is left alone. */
-const CELL_LINKS = "[&_a:not([data-row])]:-my-2.5 [&_a:not([data-row])]:inline-block [&_a:not([data-row])]:py-2.5";
+const CELL_LINKS = "[&_a:not([data-row])]:-my-3 [&_a:not([data-row])]:inline-block [&_a:not([data-row])]:py-3";
 
 interface DataTableProps<T> {
   columns: Column<T>[];

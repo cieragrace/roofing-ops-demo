@@ -15,7 +15,7 @@ import { formatDate, formatDays, formatMoney, formatNumber } from "@/lib/format"
 import { daysInStage, jobsHref } from "@/lib/selectors";
 import { JobInvoices } from "./JobInvoices";
 
-const LINK = "-my-2 inline-block py-2 text-wine hover:underline";
+const LINK = "-my-3 inline-block py-3 text-wine hover:underline";
 
 /** One job: details, stage timeline, its material orders and its contractor invoices. */
 export function JobDetail({ id }: { id: string }) {

@@ -97,7 +97,7 @@ export function MaterialCosts() {
                     {row ? (
                       <>
                         {row.low && <span className="mr-2 text-xs text-gold-deep">Low</span>}
-                        <Link href={`/inventory/#${row.id}`} className="-my-2 inline-block py-2 font-medium text-wine hover:underline">
+                        <Link href={`/inventory/#${row.id}`} className="-my-3 inline-block py-3 font-medium text-wine hover:underline">
                           {formatNumber(row.onHand)} on hand
                         </Link>
                       </>

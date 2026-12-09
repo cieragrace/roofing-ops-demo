@@ -86,7 +86,7 @@ export function CompanyDashboard() {
                 </div>
                 <Link
                   href={jobsHref({ pm: r.pmId })}
-                  className="mt-2 block truncate rounded text-center text-xs text-chart-ink hover:text-wine hover:underline md:text-sm"
+                  className="-mb-2.5 mt-0 block truncate rounded py-2.5 text-center text-xs text-chart-ink hover:text-wine hover:underline md:text-sm"
                 >
                   {r.firstName}
                 </Link>

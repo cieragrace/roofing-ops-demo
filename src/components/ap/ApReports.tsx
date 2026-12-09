@@ -185,7 +185,7 @@ export function ApReports() {
                 padding="none"
                 title={g.name}
                 action={
-                  <Link href={`/contractors/${g.id}/`} className="text-sm font-medium text-wine hover:underline">
+                  <Link href={`/contractors/${g.id}/`} className="-my-2 inline-block py-2.5 text-sm font-medium text-wine hover:underline">
                     {g.rows.length} open, {formatMoney(g.rows.reduce((n, r) => n + r.totalCents, 0))}
                   </Link>
                 }
@@ -223,7 +223,7 @@ function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
     return { id, name, byBucket, total: AGING_BUCKETS.reduce((n, b) => n + byBucket[b], 0) };
   });
   const columns: Column<AgingRow>[] = [
-    { key: "name", header: "Contractor", primary: true, cell: (r) => <Link href={`/contractors/${r.id}/`} className="-my-2 inline-block py-2 text-wine hover:underline">{r.name}</Link> },
+    { key: "name", header: "Contractor", primary: true, cell: (r) => <Link href={`/contractors/${r.id}/`} className="-my-3 inline-block py-3 text-wine hover:underline">{r.name}</Link> },
     ...AGING_BUCKETS.map((b): Column<AgingRow> => ({
       key: b,
       header: AGING_LABELS[b],
@@ -239,7 +239,7 @@ function AgingMatrix({ aging }: { aging: ReturnType<typeof getApAging> }) {
       className: "sm:hidden",
       cell: (r) => AGING_BUCKETS.filter((b) => r.byBucket[b]).map((b) => `${BUCKET_SHORT[b]} ${formatMoney(r.byBucket[b], { cents: false })}`).join(" · ") || "Nothing open",
     },
-    { key: "total", header: "Total", align: "right", mobile: "trailing", className: "font-semibold", cell: (r) => formatMoney(r.total) },
+    { key: "total", header: "Total", align: "right", mobile: "aside", className: "tabular font-semibold", cell: (r) => formatMoney(r.total) },
   ];
   return <DataTable caption="Open AP by contractor and aging bucket" columns={columns} rows={rows} rowKey={(r) => r.id} empty="No open invoices." />;
 }
@@ -253,7 +253,7 @@ function PayrollSummary({ rows }: { rows: ReturnType<typeof getPayrollDue> }) {
       primary: true,
       cell: (r) => (
         <>
-          <Link href={`/contractors/${r.contractorId}/`} className="-my-2 inline-block py-2 text-wine hover:underline">{r.contractorName}</Link>
+          <Link href={`/contractors/${r.contractorId}/`} className="-my-3 inline-block py-3 text-wine hover:underline">{r.contractorName}</Link>
           <span className="block text-xs font-normal text-ink-soft">{r.trade}</span>
         </>
       ),
