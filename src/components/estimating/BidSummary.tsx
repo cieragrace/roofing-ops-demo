@@ -33,7 +33,7 @@ export function BidSummary({ bid, print = false }: { bid: Bid; print?: boolean }
               {rows.map((l) => (
                 <tr key={l.id} className="border-b border-blush-deep/70 align-top">
                   <td className="py-2 pr-2">{l.description}</td>
-                  <td className="tabular whitespace-nowrap px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="text-ink-soft">{l.unit}</span></td>
+                  <td className="tabular px-2 py-2 text-right">{formatNumber(l.qty, l.qty % 1 ? 1 : 0)} <span className="block text-ink-soft sm:inline">{l.unit}</span></td>
                   <td className="tabular hidden px-2 py-2 text-right sm:table-cell">{formatMoney(l.unitCents)}</td>
                   <td className="tabular py-2 pl-2 text-right">{formatMoney(lineCents(l))}</td>
                 </tr>

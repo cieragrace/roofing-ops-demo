@@ -15,8 +15,8 @@ export const REPAIR_DEFAULTS: RepairInput = {
   qty: { "pipe-boot": 2, "step-flashing": 10, "shingle-patch": 1 },
   hours: 2,
   trips: 1,
-  overheadPct: LABOR_RATES.markupPct * 100,
-  taxPct: DEFAULT_TAX_RATE * 100,
+  overheadPct: Math.round(LABOR_RATES.markupPct * 100),
+  taxPct: Math.round(DEFAULT_TAX_RATE * 1000) / 10,
 };
 
 interface Props {
@@ -32,7 +32,7 @@ export function RepairCalculator({ input, onChange, onPrint }: Props) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-5">
-      <div className="space-y-6 lg:col-span-2">
+      <div className="min-w-0 space-y-6 lg:col-span-2">
         <Card title="Repair items" padding="sm" className="sm:p-6">
           {REPAIR_ADD_ONS.map((a) => (
             <Stepper key={a.id} label={a.label} unit={a.unit} price={`${formatMoney(a.unitCents)} installed`} value={input.qty[a.id] ?? 0} onChange={(n) => setQty(a.id, n)} step={a.unit === "linear ft" ? 5 : 1} />
@@ -49,7 +49,7 @@ export function RepairCalculator({ input, onChange, onPrint }: Props) {
           </div>
         </Card>
       </div>
-      <div className="lg:col-span-3">
+      <div className="min-w-0 lg:col-span-3">
         <Card title="Repair bid" className="lg:sticky lg:top-20" action={<Button size="sm" variant="secondary" onClick={() => onPrint(bid)}>Print bid</Button>}>
           {bid.scope.length > 0 && <p className="-mt-2 mb-2 text-sm text-ink-soft">{bid.scope.join(". ")}.</p>}
           <BidSummary bid={bid} />

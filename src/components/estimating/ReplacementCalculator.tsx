@@ -16,13 +16,13 @@ export const REPLACEMENT_DEFAULTS: ReplacementInput = {
   pitchId: PITCH_OPTIONS[0].id,
   layers: 1,
   shingleId: "ridgeline-arch",
-  wastePct: LABOR_RATES.defaultWastePct * 100,
+  wastePct: Math.round(LABOR_RATES.defaultWastePct * 100),
   iceWaterLf: 0,
   dripEdgeLf: 0,
   ridgeVentLf: 0,
   redeckSheets: 0,
-  overheadPct: LABOR_RATES.markupPct * 100,
-  taxPct: DEFAULT_TAX_RATE * 100,
+  overheadPct: Math.round(LABOR_RATES.markupPct * 100),
+  taxPct: Math.round(DEFAULT_TAX_RATE * 1000) / 10,
 };
 
 interface Props {
@@ -39,7 +39,7 @@ export function ReplacementCalculator({ input, onChange, onPrint }: Props) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-5">
-      <div className="space-y-6 lg:col-span-2">
+      <div className="min-w-0 space-y-6 lg:col-span-2">
         <Card title="Roof">
           <div className="space-y-4">
             <NumberField label="Roof size" suffix="squares" value={input.squares} onChange={(n) => set("squares", n)} max={200} step={0.5} hint="One square is 100 square feet." />
@@ -71,7 +71,7 @@ export function ReplacementCalculator({ input, onChange, onPrint }: Props) {
         </Card>
       </div>
 
-      <div className="lg:col-span-3">
+      <div className="min-w-0 lg:col-span-3">
         <Card
           title="Replacement bid"
           className="lg:sticky lg:top-20"
