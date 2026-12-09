@@ -120,10 +120,26 @@ export function Shell({ children }: { children: ReactNode }) {
             <ul className="space-y-0.5">
               {SECTIONS.map((s) => (
                 <li key={s.href}>
-                  <Link href={s.href} onClick={close} aria-current={isCurrent(s.href) ? "page" : undefined} className={linkClass(s.href)}>
+                  <Link
+                    href={s.href}
+                    onClick={close}
+                    aria-current={!s.subLinks && isCurrent(s.href) ? "page" : undefined}
+                    className={s.subLinks ? "flex items-center gap-3 rounded-md px-3 py-2.5 text-[0.95rem] text-ink transition-colors hover:bg-blush" : linkClass(s.href)}
+                  >
                     <SectionIcon name={s.id} className="h-5 w-5 shrink-0 text-gold-deep" />
                     {s.title}
                   </Link>
+                  {s.subLinks && (
+                    <ul className="mb-1 space-y-0.5">
+                      {s.subLinks.map((sub) => (
+                        <li key={sub.href}>
+                          <Link href={sub.href} onClick={close} aria-current={isCurrent(sub.href) ? "page" : undefined} className={cn(linkClass(sub.href), "py-2 pl-11 text-sm")}>
+                            {sub.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>

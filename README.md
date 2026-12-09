@@ -25,7 +25,7 @@ Those answers usually live in spreadsheets, inboxes and one person's memory. Thi
 | **Smart Order** | Roof measurements in, priced supplier material order out. Quantity rules run live, any quantity can be typed over, and the saved order prints as a material order form. |
 | **AP / Payroll** | Open invoices by contractor with aging buckets, and what is payable for each pay week. Mark Paid updates every total in the app. |
 | **Contractors** | Paid and due per contractor, invoice history, and a printed-style invoice page with print CSS. Each contractor page also shows required compliance documents (W-9, insurance, workers' comp, agreement, license) with expiring, expired and missing ones flagged, and Mark received updates the list and a compliance report. |
-| **Materials & Pricing** | Supplier price list linked to inventory, with reorder points and low-stock flags. |
+| **Inventory & Material Costs** | Warehouse stock with moves to and from jobs, count adjustments, stock value and a printable reorder sheet, plus the supplier material costs. A delivered Smart Order is received straight into stock. |
 | **Production** | Jobs sold and roofs built for the year to date, a quarter or a month, per project manager, with a printable summary. |
 | **GM Tracker** | Jobs in each stage from sold to closed, average days in stage, and a project manager by stage matrix. |
 | **Licensing, Permits & Codes** | License status per municipality, code notes, permit steps, required inspections and the inspection log. |
@@ -52,9 +52,9 @@ More screenshots at 390, 768 and 1440 pixels are in [`docs/screens/`](docs/scree
 
 - **A real database with no server.** The app ships a 152 KB SQLite file and opens it in memory with sql.js. Every screen runs real SQL (joins, window functions, views), yet the whole thing hosts for free as static files.
 - **Parameterized queries only.** All reads and writes live in one typed module, [`src/lib/db/queries.ts`](src/lib/db/queries.ts), and every value is a bound parameter. Components never build SQL and never read the seed arrays.
-- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 24 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
+- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 26 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
 - **Seed to database as a build step.** `scripts/build-db.ts` turns the TypeScript seed data into `public/demo.db` before every `dev` and `build`, then runs foreign-key and integrity checks. The seed uses a fixed-seed generator and a fixed "today", so every build produces the same data.
-- **Refresh resets, by design.** Mark Paid, the permission toggles and saved material orders write to the in-memory copy only. There is no localStorage and no reset button to maintain.
+- **Refresh resets, by design.** Mark Paid, the permission toggles, saved material orders and stock moves write to the in-memory copy only. There is no localStorage and no reset button to maintain.
 - **Money is integer cents.** Amounts are stored, summed and compared as integers and formatted only at the edge.
 - **Static export.** Dynamic routes are generated from the seed at build time. Deep links load the database on their own.
 - **One table component, two layouts.** Tables become two-line cards below 640 pixels, so nothing scrolls sideways on a phone.
@@ -86,6 +86,23 @@ Totals are the materials subtotal, sales tax on materials and a flat delivery fe
 **Printing.** Each saved order is a white letter page for the supplier: ship-to and delivery details, materials grouped the way a yard pulls them (shingles, underlayment, metals, vents, nails), totals, notes for the yard and a crew block with the roof measurements. The four sample orders are static pages (`/orders/7001/`). Orders saved in the session have ids that do not exist at build time, so they open through one query-string page (`/orders/view/?id=`).
 
 `npm run db:check` asserts the rounding edge cases, the steep-pitch switch, the totals and the save.
+
+## Inventory & Material Costs
+
+The section has two tabs. **Material costs** (`/materials/`) is the supplier price list. **Inventory** (`/inventory/`) is the warehouse: what is on the shelf, what moved, and what it is worth. The home tile and the menu link to either one directly.
+
+![Inventory tab](docs/screens/inventory-1440.png)
+
+**The flow follows the life of a material.**
+
+1. **Purchasing.** The reorder sheet lists every item at or below its reorder point, never the ones marked do not reorder, with a suggested quantity (restock to twice the reorder point) and an estimated cost. Unpriced items are flagged and left out of the estimate. It prints as a white page, and a link starts a Smart Order.
+2. **Receive.** On a Smart Order, **Mark delivered, receive into stock** writes a `receive` move for the order's stocked lines, raises on hand and sets the order to Delivered. It can only happen once: the button turns into a disabled "Received into stock", and a unique index on the move's order id backs that up in the database. Items bought per job and never shelved (special order) are skipped and listed.
+3. **Pull to a job.** **Log a move** takes a direction (warehouse to job, or job to warehouse), a searchable job, and one or more items with whole-number steppers. A pull cannot be larger than the stock on hand. The move appears in Recent moves and under **Materials pulled from stock** on the job page, and a job page has a Pull from stock shortcut.
+4. **Recount.** **Count adjustment** takes the counted quantity, shows the difference from the system, and saves it as an `adjustment` move that also stamps the count date.
+
+Summary tiles (items, low stock, stock value, unpriced items) each filter the list. **Stock value** shows quantity and dollars per category with a total, flags categories that have unpriced items so nobody reads an understated total as complete, and each row opens that category's stock.
+
+**How it is stored.** `inventory` keeps an opening count and a maintained `on_hand`. `inventory_moves` and `inventory_move_lines` hold the history, and a trigger applies every inserted line to `on_hand` (a pull subtracts; the other types add, and an adjustment line is a signed difference). The CHECK on `on_hand` makes an overdraw fail in the database, not just in the form. `npm run db:check` asserts that on hand equals opening plus moves for every item after every flow, the effect of each move type, receive idempotency and the low-stock query.
 
 ## Built with AI agents
 

@@ -1,4 +1,4 @@
-import type { InventoryRow, PriceCategory, PriceItem } from "./types";
+import type { PriceCategory, PriceItem } from "./types";
 
 type Row = [
   id: string,
@@ -54,25 +54,3 @@ export const priceList: PriceItem[] = rows.map(
     ...(unitsPerSquare ? { unitsPerSquare } : {}),
   }),
 );
-
-// [onHand, reorderPoint, location] per item, same order as `rows`.
-const stock: [number, number, string][] = [
-  [412, 150, "Bay A1"], [96, 120, "Bay A2"], [58, 40, "Bay A3"], [44, 30, "Bay A4"], [27, 30, "Bay A4"],
-  [38, 20, "Bay B1"], [22, 24, "Bay B1"], [14, 8, "Bay B2"], [31, 12, "Bay B2"], [16, 6, "Bay B3"],
-  [120, 60, "Bay C1"], [46, 24, "Bay C1"], [6, 4, "Bay C2"], [88, 40, "Bay C2"],
-  [240, 100, "Rack D1"], [18, 10, "Rack D1"], [35, 16, "Rack D2"], [12, 16, "Rack D2"],
-  [140, 60, "Bin E1"], [9, 12, "Bin E1"], [5, 4, "Bin E2"],
-  [52, 20, "Bin F1"], [17, 8, "Bin F1"],
-  [96, 48, "Shelf G1"], [21, 12, "Shelf G1"], [64, 30, "Yard"], [3, 2, "Shelf G2"],
-];
-
-const countDates = ["2026-11-16", "2026-11-09", "2026-11-13", "2026-11-02"];
-
-export const inventory: InventoryRow[] = priceList.map((item, i) => ({
-  id: `inv-${item.id}`,
-  itemId: item.id,
-  onHand: stock[i][0],
-  reorderPoint: stock[i][1],
-  location: stock[i][2],
-  lastCounted: countDates[i % countDates.length],
-}));

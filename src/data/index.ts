@@ -10,6 +10,7 @@ export * from "./contractors";
 export * from "./contractorDocuments";
 export * from "./invoices";
 export * from "./priceList";
+export * from "./inventory";
 export * from "./rates";
 export * from "./materialOrders";
 export * from "./municipalities";

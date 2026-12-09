@@ -186,13 +186,50 @@ export interface PriceItem {
 }
 
 export interface InventoryRow {
-  /** Also the DOM anchor: `/materials#inv-<itemId>` */
+  /** Also the DOM anchor: `/inventory/#inv-<itemId>` */
   id: string;
   itemId: string;
+  /** Stock on hand now: opening count plus every move. Kept current by a trigger. */
   onHand: number;
+  /** Stock before the first recorded move. */
+  openingOnHand: number;
   reorderPoint: number;
   location: string;
   lastCounted: ISODate;
+  /** What a unit costs the company. `null` = not priced yet (flagged, and left out of stock value). */
+  unitCostCents: Cents | null;
+  /** Clearing out or discontinued: never on the reorder sheet. */
+  doNotReorder: boolean;
+}
+
+/** pull: warehouse to job. return: job to warehouse. adjustment: count correction. receive: supplier delivery. */
+export type InventoryMoveType = "pull" | "return" | "adjustment" | "receive";
+
+export const INVENTORY_MOVE_LABELS: Record<InventoryMoveType, string> = {
+  pull: "Pulled to job",
+  return: "Returned from job",
+  adjustment: "Count adjustment",
+  receive: "Received",
+};
+
+export interface InventoryMoveLine {
+  itemId: string;
+  /** Always positive for pull, return and receive. Signed difference for an adjustment. */
+  qty: number;
+  /** The counted quantity (adjustments only). */
+  countedQty: number | null;
+}
+
+export interface InventoryMove {
+  id: string;
+  type: InventoryMoveType;
+  movedOn: ISODate;
+  /** Set for pull and return. */
+  jobId: string | null;
+  /** The material order a receive came from, if any. */
+  orderId: string | null;
+  note: string;
+  lines: InventoryMoveLine[];
 }
 
 export type InspectionType = "mid-roof" | "final" | "ladder";

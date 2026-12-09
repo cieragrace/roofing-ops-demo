@@ -16,6 +16,7 @@ import {
   initialPermissionMatrix,
   inspectionLog,
   inventory,
+  inventoryMoves,
   invoices,
   jobMeasurements,
   jobs,
@@ -71,8 +72,9 @@ async function main() {
   insertAll(db, "price_items", ["id", "sku", "name", "category", "unit", "price_cents", "coverage", "units_per_square", "sort_order"],
     priceList.map((p, i) => [p.id, p.sku, p.name, p.category, p.unit, p.priceCents, p.coverage ?? null, p.unitsPerSquare ?? null, i + 1]));
 
-  insertAll(db, "inventory", ["item_id", "on_hand", "reorder_point", "location", "last_counted"],
-    inventory.map((r) => [r.itemId, r.onHand, r.reorderPoint, r.location, r.lastCounted]));
+  // opening_on_hand is also the starting on_hand; the trigger applies each move line below.
+  insertAll(db, "inventory", ["item_id", "opening_on_hand", "on_hand", "reorder_point", "location", "last_counted", "unit_cost_cents", "do_not_reorder"],
+    inventory.map((r) => [r.itemId, r.openingOnHand, r.openingOnHand, r.reorderPoint, r.location, r.lastCounted, r.unitCostCents, r.doNotReorder ? 1 : 0]));
 
   insertAll(db, "municipalities", ["id", "name", "county", "code_edition", "reroof_permit_required", "permit_fee_cents", "permit_turnaround_days", "permit_portal", "sort_order"],
     municipalities.map((m, i) => [m.id, m.name, m.county, m.codeEdition, m.permit.required ? 1 : 0, m.permit.feeCents, m.permit.turnaroundDays, m.permit.portal, i + 1]));
@@ -138,6 +140,11 @@ async function main() {
   insertAll(db, "material_order_lines", ["order_id", "position", "item_id", "description", "basis", "qty", "unit", "unit_cents", "edited"],
     materialOrders.flatMap((o) => o.lines.map((l, i) => [o.id, i + 1, l.itemId, l.description, l.basis, l.qty, l.unit, l.unitCents, l.edited ? 1 : 0])));
 
+  insertAll(db, "inventory_moves", ["id", "type", "moved_on", "job_id", "order_id", "note"],
+    inventoryMoves.map((m) => [m.id, m.type, m.movedOn, m.jobId, m.orderId, m.note]));
+  insertAll(db, "inventory_move_lines", ["move_id", "item_id", "qty", "counted_qty"],
+    inventoryMoves.flatMap((m) => m.lines.map((l) => [m.id, l.itemId, l.qty, l.countedQty])));
+
   db.run("COMMIT");
 
   const fkErrors = db.exec("PRAGMA foreign_key_check");
@@ -156,7 +163,7 @@ async function main() {
   console.log(
     `demo.db ${(bytes.length / 1024).toFixed(1)} KB: ${count("jobs")} jobs, ${count("invoices")} invoices, ` +
       `${count("invoice_lines")} lines, ${count("inspections")} inspections, ${count("price_items")} price items, ` +
-      `${count("material_orders")} material orders`,
+      `${count("material_orders")} material orders, ${count("inventory_moves")} stock moves`,
   );
   db.close();
 }

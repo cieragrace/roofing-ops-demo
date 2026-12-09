@@ -28,6 +28,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 | `src/lib/format.ts` | Money, date, number formatters |
 | `src/lib/selectors.ts` | Row-level helpers: `jobsHref`, statuses, aging, `licenseStatus` |
 | `src/lib/sections.ts` | The 10 sections (home tiles + menu) |
+| `src/lib/inventory.ts` | Reorder rule (`suggestedOrderQty`), line cost and move sign. Pure, shared by the query layer, the sheet and `check-db` |
 | `src/lib/smart-order.ts` | Smart Order quantity rules and totals. Pure functions, shared by the form, the seed and `check-db` |
 | `src/lib/periods.ts` | Report periods: `ytd`, `q1` to `q4`, `YYYY-MM` -> date range and label |
 | `src/components/shell/*` | `Shell` (banner, top bar, menu), `PageHeader`, `Logo`, `SectionIcon` |
@@ -36,7 +37,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 
 ## Data layer
 
-**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 152 KB) ->
+**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 162 KB) ->
 fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> queried through
 `src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
 the pristine file; that is the reset. There is no localStorage.
@@ -64,7 +65,9 @@ shows an error card with a retry button. First load measures about 50 to 60 ms l
 | `invoice_lines` | (invoice_id, position), description, qty, unit, unit_cents | |
 | `invoice_totals` (view) | invoice_id, total_cents | use this for every total |
 | `price_items` | id, sku, name, category, unit, price_cents, coverage, units_per_square | Summit Supply Co. |
-| `inventory` | item_id, on_hand, reorder_point, location, last_counted | 1:1 with price_items |
+| `inventory` | item_id, opening_on_hand, on_hand, reorder_point, location, last_counted, unit_cost_cents (NULL = unpriced), do_not_reorder | Shelved items only; special-order items have no row. `on_hand` is maintained by a trigger: opening plus the signed move lines |
+| `inventory_moves` | id (`8001`..), type (`pull` / `return` / `adjustment` / `receive`), moved_on, job_id, order_id, note | CHECK: pull and return need a job, the others none; `order_id` only on a receive. Unique index: one receive per order |
+| `inventory_move_lines` | (move_id, item_id), qty, counted_qty | qty positive, except an adjustment (signed, never 0; `counted_qty` is the count). Trigger `trg_move_line_stock` changes `inventory.on_hand` (and `last_counted` for an adjustment) on insert |
 | `municipalities` | id, name, county, code_edition, reroof_permit_required, permit_fee_cents, permit_turnaround_days, permit_portal | CHECK: no permit means no permit fee |
 | `inspectors` | id, muni_id, name | building inspectors per municipality |
 | `licenses` | muni_id, name, number, issued, expiration | number must start `DEMO-` |
@@ -103,7 +106,11 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getContractors(db)`, `getContractor(db, id)` | `Contractor` |
 | `getContractorSummaries(db)`, `getContractorSummary(db, id)` | `ContractorSummary` = Contractor + InvoiceTotals |
 | `getPriceList(db)` | `PriceItem[]` |
-| `getInventory(db)` | `InventoryItemRow[]` (row + item name, sku, unit, price, `low`). `id` is the anchor `inv-<itemId>` |
+| `getInventory(db)` | `InventoryItemRow[]` (row + name, sku, category, unit, list `priceCents`, `low`, `unpriced`, `valueCents`). `id` is the anchor `inv-<itemId>` |
+| `getInventorySummary(db)` | `{ items, low, valueCents, unpriced }` |
+| `getStockValueByCategory(db)` | `StockValueRow[]`: per category `items`, `qty`, `valueCents`, `unpriced` |
+| `getReorderList(db)` | `ReorderRow[]`: at or below reorder point, never do-not-reorder; `suggestedQty` (restock to 2x the point, min 1), `lineCents` (null when unpriced) |
+| `getInventoryMoves(db, { jobId?, orderId?, itemId?, limit? })` | `InventoryMoveRow[]` (type, date, job and order numbers, `lines` with names), newest first |
 | `getMunicipalities(db)`, `getMunicipality(db, id)` | `MunicipalityRow` (license, codeNotes, `permit.required`, permit.steps, inspections, inspectors, `jobCount`) |
 | `getInspectionLog(db, { muniId?, jobId? })` | `InspectionRow[]` (with `inspector` name), newest first |
 | `getInspectionSchedule(db, muniId?)` | the log plus upcoming finals (`result: "scheduled"`, `inspector: null`) |
@@ -122,6 +129,9 @@ Every function takes `db` first. Rows are camelCase and extend the types in `src
 | `getMaterialOrders(db, { jobId? })`, `getMaterialOrder(db, id)` | `MaterialOrderRow` (MaterialOrder + `lines`, `jobNumber`, `lineCount`, `seeded`, `materialsCents`, `taxCents`, `deliveryCents`, `totalCents`), newest first |
 | `markInvoicePaid(db, id)` | write: UPDATE one due invoice to paid |
 | `saveMaterialOrder(db, draft)` | write: INSERT one draft order and its lines in a transaction; returns the new id (`7005`..) |
+| `logInventoryMove(db, { type: "pull" \| "return", jobId, movedOn?, note?, lines })` | write: one move with its lines in a transaction; duplicate items are added together; a pull above stock on hand throws and writes nothing. Returns the move id |
+| `recordCount(db, { itemId, counted })` | write: an `adjustment` move for counted minus on hand. Throws when the count matches |
+| `receiveMaterialOrder(db, orderId)` | write: marks the order delivered and inserts a `receive` move for its stocked lines. Idempotent (a delivered order is left alone). Returns `{ moveId, alreadyReceived, received, skipped }` |
 | `togglePermission(db, roleId, permissionId)` | write: INSERT or DELETE one `role_permissions` row |
 | `all<T>`, `one<T>`, `exec` | low-level helpers for new queries |
 
@@ -134,7 +144,7 @@ import { getInvoices } from "@/lib/db/queries";
 import { useDemoStore } from "@/store/demo-store";
 
 const rows = useQuery((db) => getInvoices(db, { contractorId }), [contractorId]); // sync, no loading state
-const { markInvoicePaid, markDocumentReceived, togglePermission, saveMaterialOrder } = useDemoStore(); // writes; every useQuery re-runs
+const { markInvoicePaid, markDocumentReceived, togglePermission, saveMaterialOrder, logInventoryMove, recordCount, receiveMaterialOrder } = useDemoStore(); // writes; every useQuery re-runs
 ```
 
 `useQuery(fn, deps)` re-runs when `deps` change and after any write (a `version` counter bumps).
@@ -233,7 +243,7 @@ Use `padding="none"` on the surrounding Card.
 
 - **Today is `DEMO_TODAY` ("2026-11-20").** Never `new Date()` or `Math.random()` in app code.
 - **Every count or total is a link** to its list: `jobsHref({ pm, type, stage, muni, month, sold, built, shingle })`, `productionHref(period)`, `orderHref(order)`,
-  `/invoices/<id>/`, `/contractors/<id>/`, `/licensing/<id>/`, `/materials/#inv-<itemId>`.
+  `/invoices/<id>/`, `/contractors/<id>/`, `/licensing/<id>/`, `/inventory/#inv-<itemId>`.
 - **Colors are tokens only** (`globals.css` `@theme`): `wine`, `wine-dark`, `chart-replace`, `chart-repair`, `chart-ink`, `chart-line`,
   `gold`, `gold-deep`, `gold-soft`, `rose`, `rose-soft`, `blush`, `blush-deep`,
   `cream`, `ink`, `ink-soft`, `sage`, `sage-soft`, `champagne`. No hex in components.
@@ -246,3 +256,18 @@ Use `padding="none"` on the surrounding Card.
 - Copy: professional, plain, all fictional. Supplier is "Summit Supply Co.".
 - Section agents own their route folder and `src/components/<section>/`. Do not edit shell,
   UI kit, store, provider or existing queries; ask in your report.
+
+## Inventory & Material Costs (`src/components/inventory/*`, `src/components/materials/*`)
+
+Two routes share one header (`InventoryHeader`, the title and two tab links): `/inventory/` (default
+tab) and `/materials/` (material costs, the supplier price list). `/inventory/` reads query params
+inside Suspense: `?filter=low|unpriced`, `?view=value`, `?category=<name>`, and `?panel=move&job=<id>`
+to open Log a move for a job. `/inventory/reorder/` is the printable reorder sheet. Moves are
+shown with `RecentMoves` (all) or `JobStockMoves` (one job, on the job page). Receiving an order is the
+`ReceiveIntoStock` bar on the printed order page (`src/components/orders/`).
+
+Stock is shelved only for items with an `inventory` row. `SPECIAL_ORDER_ITEM_IDS` in
+`src/data/inventory.ts` lists the price-list items bought per job and never shelved; Smart Order lines
+for them are skipped on receive. To add a move type or change how stock moves, change the trigger in
+`db/schema.sql` and `signedQty` in `src/lib/inventory.ts` together, and extend the drift assertion in
+`scripts/check-db.ts`.
