@@ -37,7 +37,7 @@ npm run db:check         # smoke test: every query and write, run in Node
 
 ## Data layer
 
-**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 162 KB) ->
+**Flow:** `src/data/*.ts` (seed) -> `scripts/build-db.ts` -> `public/demo.db` (about 170 KB) ->
 fetched once per page load and opened in memory by sql.js (WASM, 688 KB) -> queried through
 `src/lib/db/queries.ts`. Writes run real SQL against the in-memory copy only. A refresh reloads
 the pristine file; that is the reset. There is no localStorage.

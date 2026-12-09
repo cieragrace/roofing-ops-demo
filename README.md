@@ -50,9 +50,9 @@ More screenshots at 390, 768 and 1440 pixels are in [`docs/screens/`](docs/scree
 
 ## Key decisions
 
-- **A real database with no server.** The app ships a 152 KB SQLite file and opens it in memory with sql.js. Every screen runs real SQL (joins, window functions, views), yet the whole thing hosts for free as static files.
+- **A real database with no server.** The app ships a SQLite file of about 170 KB and opens it in memory with sql.js. Every screen runs real SQL (joins, window functions, views), yet the whole thing hosts for free as static files.
 - **Parameterized queries only.** All reads and writes live in one typed module, [`src/lib/db/queries.ts`](src/lib/db/queries.ts), and every value is a bound parameter. Components never build SQL and never read the seed arrays.
-- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 26 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
+- **Schema first.** [`db/schema.sql`](db/schema.sql) defines 28 tables with foreign keys and CHECK constraints (for example, an invoice is paid exactly when it has a paid date).
 - **Seed to database as a build step.** `scripts/build-db.ts` turns the TypeScript seed data into `public/demo.db` before every `dev` and `build`, then runs foreign-key and integrity checks. The seed uses a fixed-seed generator and a fixed "today", so every build produces the same data.
 - **Refresh resets, by design.** Mark Paid, the permission toggles, saved material orders and stock moves write to the in-memory copy only. There is no localStorage and no reset button to maintain.
 - **Money is integer cents.** Amounts are stored, summed and compared as integers and formatted only at the edge.

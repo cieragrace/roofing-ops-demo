@@ -1,5 +1,6 @@
 {
   "name": "cgc-roofing-ops-demo",
+  "description": "Clean-room demo of a roofing operations portal: Next.js static export with SQLite (sql.js) in the browser and fictional data.",
   "version": "0.1.0",
   "private": true,
   "scripts": {
