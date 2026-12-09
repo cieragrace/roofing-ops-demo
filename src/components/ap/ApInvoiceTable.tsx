@@ -17,25 +17,26 @@ interface Props {
 /** Open invoices for one contractor. Each row opens the invoice; Mark Paid asks first. */
 export function ApInvoiceTable({ rows, caption, onMarkPaid }: Props) {
   const columns: Column<InvoiceRow>[] = [
-    { key: "number", header: "Invoice", primary: true, cell: (i) => i.number },
-    { key: "job", header: "Job", cell: (i) => `${i.jobNumber} ${i.jobCustomer}` },
-    { key: "due", header: "Due", mobile: "title", mobileLabel: true, className: "whitespace-nowrap", cell: (i) => formatDate(i.dueDate) },
+    { key: "number", header: "Invoice", primary: true, className: "sm:w-[16%] lg:w-[13%]", cell: (i) => i.number },
+    { key: "job", header: "Job", className: "whitespace-normal sm:w-[26%] lg:w-[21%]", cell: (i) => `${i.jobNumber} ${i.jobCustomer}` },
+    { key: "due", header: "Due", mobile: "title", mobileLabel: true, className: "whitespace-nowrap sm:w-[19%] lg:w-[13%]", cell: (i) => formatDate(i.dueDate) },
     {
       key: "age",
       header: "Aging",
       mobile: "hidden",
-      className: "hidden lg:table-cell",
+      className: "hidden lg:table-cell lg:w-[22%]",
       cell: (i) => {
         const late = daysBetween(i.dueDate, DEMO_TODAY);
         return late > 0 ? `${late} days late (${AGING_LABELS[agingBucket(i)]})` : "Not yet due";
       },
     },
-    { key: "status", header: "Status", mobile: "aside", cell: (i) => <StatusBadge status={invoiceDisplayStatus(i)} /> },
-    { key: "total", header: "Amount", align: "right", mobile: "trailing", cell: (i) => formatMoney(i.totalCents) },
+    { key: "status", header: "Status", mobile: "aside", className: "sm:w-[12%] lg:w-[9%]", cell: (i) => { const st = invoiceDisplayStatus(i); return <StatusBadge status={st} label={st === "due" ? "Open" : undefined} />; } },
+    { key: "total", header: "Amount", footerLabel: false, align: "right", className: "sm:w-[13%] lg:w-[10%]", mobile: "trailing", cell: (i) => formatMoney(i.totalCents) },
     {
       key: "pay",
       header: "",
       align: "right",
+      className: "sm:w-[14%] lg:w-[12%] sm:pr-6",
       mobile: "trailing",
       cell: (i) => (
         <Button variant="gold" size="sm" className="relative z-10" onClick={() => onMarkPaid(i)} aria-label={`Mark ${i.number} paid`}>
@@ -46,6 +47,7 @@ export function ApInvoiceTable({ rows, caption, onMarkPaid }: Props) {
   ];
   return (
     <DataTable
+      className="sm:[&_table]:table-fixed"
       caption={caption}
       columns={columns}
       rows={rows}
