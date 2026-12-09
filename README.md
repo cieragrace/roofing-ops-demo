@@ -2,7 +2,7 @@
 
 A clickable operations portal for a roofing company: bids, accounts payable, contractors, materials, permits and reporting, running on a real SQL database inside the browser.
 
-**Live demo:** (link coming)
+**Live demo:** [cgc-roofing-ops-demo.vercel.app](https://cgc-roofing-ops-demo.vercel.app)
 
 ![Company dashboard and section tiles](docs/screens/home-1440.png)
 
