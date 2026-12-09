@@ -34,11 +34,11 @@ export function BidSheet({ bid, customer, address, onBack }: Props) {
             <p className="tabular text-sm text-ink-soft">Valid through {formatDate(addDays(DEMO_TODAY, 30))}</p>
           </div>
         </header>
-        <section className="mt-6 grid gap-6 sm:grid-cols-2">
+        <section className="mt-6 grid break-inside-avoid gap-6 sm:grid-cols-2">
           <div>
             <h2 className="font-sans text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ink-soft">Prepared for</h2>
             <p className="mt-1 font-medium">{customer || "Customer name"}</p>
-            <p className="text-sm text-ink-soft">{address || "Property address"}</p>
+            {address && <p className="text-sm text-ink-soft">{address}</p>}
           </div>
           <div>
             <h2 className="font-sans text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ink-soft">Prepared by</h2>
@@ -47,7 +47,7 @@ export function BidSheet({ bid, customer, address, onBack }: Props) {
           </div>
         </section>
         {bid.scope.length > 0 && (
-          <section className="mt-6 border-y border-blush-deep py-3">
+          <section className="mt-6 break-inside-avoid border-y border-blush-deep py-3">
             <h2 className="font-sans text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ink-soft">Scope</h2>
             <ul className="mt-1 list-disc pl-5 text-sm">
               {bid.scope.map((s) => <li key={s}>{s}</li>)}
