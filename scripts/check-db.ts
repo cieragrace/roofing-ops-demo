@@ -230,6 +230,100 @@ async function main() {
   assert.equal(q.getMaterialOrders(db).length, materialOrders.length + 2);
   assert.throws(() => db.run("UPDATE material_orders SET delivery = 0 WHERE id = $id", { $id: savedId }), "will call cannot carry a delivery fee");
 
+  // ---- Inventory: summary, stock value, reorder list.
+  const stock = q.getInventory(db);
+  const onHandOf = (itemId: string) => q.getInventory(db).find((r) => r.itemId === itemId)?.onHand as number;
+  const summary = q.getInventorySummary(db);
+  assert.equal(summary.items, stock.length);
+  assert.equal(summary.low, stock.filter((r) => r.onHand <= r.reorderPoint).length);
+  assert.equal(summary.valueCents, stock.reduce((n, r) => n + r.onHand * (r.unitCostCents ?? 0), 0));
+  assert.equal(summary.unpriced, stock.filter((r) => r.unitCostCents === null).length);
+  assert.ok(summary.unpriced >= 1 && summary.low >= 1);
+  const byCategory = q.getStockValueByCategory(db);
+  assert.equal(byCategory.reduce((n, c) => n + c.valueCents, 0), summary.valueCents);
+  assert.equal(byCategory.reduce((n, c) => n + c.items, 0), summary.items);
+  assert.equal(byCategory.reduce((n, c) => n + c.unpriced, 0), summary.unpriced);
+  // Low-stock query: at or below the reorder point, never the do-not-reorder items; the suggestion restocks to twice the point.
+  const reorder = q.getReorderList(db);
+  assert.deepEqual(reorder.map((r) => r.itemId), stock.filter((r) => r.low && !r.doNotReorder).map((r) => r.itemId));
+  assert.ok(stock.some((r) => r.low && r.doNotReorder), "seed has a low do-not-reorder item to exclude");
+  assert.ok(reorder.every((r) => r.onHand <= r.reorderPoint && r.suggestedQty === Math.max(1, r.reorderPoint * 2 - r.onHand)));
+  assert.ok(reorder.some((r) => r.unitCostCents === null && r.lineCents === null), "an unpriced item on the sheet has no line cost");
+  assert.ok(reorder.filter((r) => r.unitCostCents !== null).every((r) => r.lineCents === r.suggestedQty * (r.unitCostCents as number)));
+
+  // Moves: a pull takes stock out and appears on the job; a return puts it back; stock cannot go negative.
+  const pullJob = jobs.find((j) => j.id === "1050") ?? jobs[0];
+  const coilBefore = onHandOf("coil-nails");
+  const sealantBefore = onHandOf("sealant");
+  const movesBefore = q.getInventoryMoves(db).length;
+  const pullId = q.logInventoryMove(db, { type: "pull", jobId: pullJob.id, lines: [{ itemId: "coil-nails", qty: 2 }, { itemId: "sealant", qty: 1 }, { itemId: "coil-nails", qty: 1 }] });
+  assert.equal(pullId, String(8001 + inventoryMoves.length));
+  assert.equal(onHandOf("coil-nails"), coilBefore - 3); // duplicate lines are added together
+  assert.equal(onHandOf("sealant"), sealantBefore - 1);
+  const pull = q.getInventoryMoves(db, { jobId: pullJob.id })[0];
+  assert.deepEqual([pull.type, pull.movedOn, pull.jobNumber, pull.lines.length], ["pull", DEMO_TODAY, pullJob.number, 2]);
+  assert.equal(q.getInventoryMoves(db)[0].id, pullId);
+  assert.equal(q.getInventoryMoves(db, { itemId: "sealant", limit: 3 }).length, 3);
+  assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: pullJob.id, lines: [{ itemId: "sealant", qty: 1 }, { itemId: "coil-nails", qty: coilBefore }] }), /Only/);
+  assert.equal(q.getInventoryMoves(db).length, movesBefore + 1); // the rejected pull left nothing behind
+  assert.equal(onHandOf("sealant"), sealantBefore - 1);
+  assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: pullJob.id, lines: [] }));
+  assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: pullJob.id, lines: [{ itemId: "sealant", qty: 1.5 }] }));
+  assert.throws(() => q.logInventoryMove(db, { type: "pull", jobId: "no-such-job", lines: [{ itemId: "sealant", qty: 1 }] }));
+  assert.throws(() => q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "turbine-vent", qty: 1 }] }), "special-order items are not stocked");
+  q.logInventoryMove(db, { type: "return", jobId: pullJob.id, lines: [{ itemId: "coil-nails", qty: 2 }] });
+  assert.equal(onHandOf("coil-nails"), coilBefore - 1);
+  assert.equal(q.getInventoryMoves(db, { jobId: pullJob.id }).length, 2);
+
+  // Count: counted minus on hand is the difference, saved as an adjustment, and the count date moves up.
+  const cap = onHandOf("cap-nails");
+  const count = q.recordCount(db, { itemId: "cap-nails", counted: cap + 5 });
+  assert.equal(count.difference, 5);
+  assert.equal(onHandOf("cap-nails"), cap + 5);
+  const adj = q.getInventoryMoves(db, { itemId: "cap-nails", limit: 1 })[0];
+  assert.deepEqual([adj.type, adj.jobId, adj.lines[0].qty, adj.lines[0].countedQty], ["adjustment", null, 5, cap + 5]);
+  assert.equal(q.getInventory(db).find((r) => r.itemId === "cap-nails")?.lastCounted, DEMO_TODAY);
+  assert.equal(q.recordCount(db, { itemId: "cap-nails", counted: cap - 1 }).difference, -6);
+  assert.equal(onHandOf("cap-nails"), cap - 1);
+  assert.throws(() => q.recordCount(db, { itemId: "cap-nails", counted: cap - 1 }), /nothing to adjust/);
+  assert.throws(() => q.recordCount(db, { itemId: "cap-nails", counted: -1 }));
+  assert.throws(() => q.recordCount(db, { itemId: "cap-nails", counted: 2.5 }));
+
+  // Receive: marks the order delivered, raises stock for stocked lines only, skips special-order lines, and cannot run twice.
+  const draftOrder = q.getMaterialOrder(db, "7004")!;
+  assert.ok(draftOrder.lines.some((l) => l.itemId === "turbine-vent") && draftOrder.lines.some((l) => l.itemId === "aurelia-designer"));
+  const stockBefore = new Map(stock.map((r) => [r.itemId, onHandOf(r.itemId)]));
+  const got = q.receiveMaterialOrder(db, "7004");
+  assert.equal(got.alreadyReceived, false);
+  assert.deepEqual(got.skipped.map((l) => l.qty).sort((a, b) => a - b), [7, 150]);
+  assert.equal(got.received.length, draftOrder.lines.length - 2);
+  for (const r of got.received) assert.equal(onHandOf(r.itemId), (stockBefore.get(r.itemId) as number) + r.qty);
+  assert.equal(q.getMaterialOrder(db, "7004")?.status, "delivered");
+  const receipt = q.getInventoryMoves(db, { orderId: "7004" });
+  assert.equal(receipt.length, 1);
+  assert.deepEqual([receipt[0].type, receipt[0].orderNumber, receipt[0].lines.length], ["receive", "MO-7004", got.received.length]);
+  const afterReceive = q.getInventory(db).map((r) => r.onHand);
+  const again = q.receiveMaterialOrder(db, "7004");
+  assert.deepEqual([again.alreadyReceived, again.moveId, again.received.length], [true, null, 0]);
+  assert.deepEqual(q.getInventory(db).map((r) => r.onHand), afterReceive);
+  assert.equal(q.getInventoryMoves(db, { orderId: "7004" }).length, 1);
+  assert.equal(q.receiveMaterialOrder(db, "7001").alreadyReceived, true); // seeded delivered order, already in stock
+  assert.equal(q.getInventoryMoves(db, { orderId: "7001" }).length, 1);
+  assert.throws(() => q.receiveMaterialOrder(db, "no-such-order"));
+  // A second receive for one order is also refused by the database itself.
+  assert.throws(() => db.run("INSERT INTO inventory_moves (id, type, moved_on, order_id) VALUES ('9998', 'receive', $d, '7004')", { $d: DEMO_TODAY }));
+  assert.throws(() => db.run("INSERT INTO inventory_moves (id, type, moved_on) VALUES ('9999', 'pull', $d)", { $d: DEMO_TODAY }), "a pull needs a job");
+  // An order saved in the session can be received too.
+  const sessionReceive = q.receiveMaterialOrder(db, savedId);
+  assert.equal(q.getMaterialOrder(db, savedId)?.status, "delivered");
+  assert.ok(sessionReceive.received.length > 0 && sessionReceive.moveId !== null);
+  // On hand is still opening plus moves for every item after all of that.
+  assert.deepEqual(
+    q.all(db, `SELECT i.item_id AS itemId FROM inventory i WHERE i.on_hand <> i.opening_on_hand + COALESCE((
+      SELECT SUM(CASE m.type WHEN 'pull' THEN -l.qty ELSE l.qty END) FROM inventory_move_lines l JOIN inventory_moves m ON m.id = l.move_id WHERE l.item_id = i.item_id), 0)`),
+    [],
+  );
+
   // ---- Production summary: periods, drill-down filters and totals agree.
   const soldOn = (j: (typeof jobs)[number]) => j.stageDates.sold as string;
   for (const period of ["ytd", "q1", "q2", "q3", "q4", "2026-07"]) {

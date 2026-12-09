@@ -5,9 +5,21 @@
 // `useQuery` refreshes. Nothing is persisted: a refresh gives a fresh demo.
 
 import { useMemo } from "react";
+import type { Database } from "sql.js";
 import type { PermissionId, RoleId } from "@/data/types";
 import { useDemoDb } from "@/lib/db/DemoDbProvider";
-import { markInvoicePaid, saveMaterialOrder, togglePermission, type MaterialOrderDraft } from "@/lib/db/queries";
+import {
+  logInventoryMove,
+  markInvoicePaid,
+  receiveMaterialOrder,
+  recordCount,
+  saveMaterialOrder,
+  togglePermission,
+  type CountResult,
+  type MaterialOrderDraft,
+  type MoveInput,
+  type ReceiveResult,
+} from "@/lib/db/queries";
 
 export interface DemoStore {
   /** UPDATE invoices SET status = 'paid', paid_date = <demo today>. No-op if already paid. */
@@ -16,12 +28,26 @@ export interface DemoStore {
   togglePermission: (role: RoleId, permission: PermissionId) => void;
   /** INSERT one draft material order with its lines. Returns the new order id. */
   saveMaterialOrder: (draft: MaterialOrderDraft) => string;
+  /** INSERT a pull or return with its lines; stock updates through a trigger. Returns the move id. Throws if a pull exceeds stock. */
+  logInventoryMove: (input: MoveInput) => string;
+  /** INSERT an `adjustment` move for a counted quantity. Throws when the count matches stock. */
+  recordCount: (input: { itemId: string; counted: number; note?: string }) => CountResult;
+  /** Mark an order delivered and INSERT a `receive` move for its stocked lines. Idempotent. */
+  receiveMaterialOrder: (orderId: string) => ReceiveResult;
 }
 
 export function useDemoStore(): DemoStore {
   const { write } = useDemoDb();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    /** Runs a write and hands back what it returned. Errors propagate to the caller. */
+    const writeResult = <T,>(fn: (db: Database) => T): T => {
+      let result: T | undefined;
+      write((db) => {
+        result = fn(db);
+      });
+      return result as T;
+    };
+    return {
       markInvoicePaid: (id) => write((db) => markInvoicePaid(db, id)),
       togglePermission: (role, permission) => write((db) => togglePermission(db, role, permission)),
       saveMaterialOrder: (draft) => {
@@ -31,7 +57,9 @@ export function useDemoStore(): DemoStore {
         });
         return id;
       },
-    }),
-    [write],
-  );
+      logInventoryMove: (input) => writeResult((db) => logInventoryMove(db, input)),
+      recordCount: (input) => writeResult((db) => recordCount(db, input)),
+      receiveMaterialOrder: (orderId) => writeResult((db) => receiveMaterialOrder(db, orderId)),
+    };
+  }, [write]);
 }

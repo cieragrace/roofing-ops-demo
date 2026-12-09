@@ -15,6 +15,9 @@ import {
   type Contractor,
   type InspectionLogEntry,
   type InspectionRequirement,
+  type InventoryMove,
+  type InventoryMoveLine,
+  type InventoryMoveType,
   type InventoryRow,
   type Invoice,
   type InvoiceLine,
@@ -36,6 +39,7 @@ import {
   type User,
 } from "@/data/types";
 import { isPeriodKey, periodRange } from "@/lib/periods";
+import { suggestedOrderQty } from "@/lib/inventory";
 import { orderTotals, type OrderTotals } from "@/lib/smart-order";
 
 type Params = Record<`$${string}`, SqlValue | undefined>;
@@ -1051,4 +1055,269 @@ export function saveMaterialOrder(db: Database, draft: MaterialOrderDraft): stri
     db.run("ROLLBACK");
     throw err;
   }
+}
+
+/* ====================================================== Inventory and moves */
+
+export interface InventorySummary {
+  items: number;
+  /** At or below the reorder point (includes do-not-reorder items). */
+  low: number;
+  /** On hand times unit cost, priced items only, in cents. */
+  valueCents: number;
+  /** Items with no unit cost yet. */
+  unpriced: number;
+}
+
+export function getInventorySummary(db: Database): InventorySummary {
+  return (
+    one<InventorySummary>(
+      db,
+      `SELECT COUNT(*) AS items, COALESCE(SUM(on_hand <= reorder_point), 0) AS low,
+              COALESCE(SUM(on_hand * COALESCE(unit_cost_cents, 0)), 0) AS valueCents,
+              COALESCE(SUM(unit_cost_cents IS NULL), 0) AS unpriced
+       FROM inventory`,
+    ) ?? { items: 0, low: 0, valueCents: 0, unpriced: 0 }
+  );
+}
+
+export interface StockValueRow {
+  category: string;
+  items: number;
+  qty: number;
+  valueCents: number;
+  /** Items in the category with no unit cost, so the value is understated. */
+  unpriced: number;
+}
+
+/** Quantity and value per price-list category, in price-list order. */
+export function getStockValueByCategory(db: Database): StockValueRow[] {
+  return all<StockValueRow>(
+    db,
+    `SELECT p.category, COUNT(*) AS items, SUM(i.on_hand) AS qty,
+            SUM(i.on_hand * COALESCE(i.unit_cost_cents, 0)) AS valueCents,
+            SUM(i.unit_cost_cents IS NULL) AS unpriced
+     FROM inventory i JOIN price_items p ON p.id = i.item_id
+     GROUP BY p.category ORDER BY MIN(p.sort_order)`,
+  );
+}
+
+export interface ReorderRow {
+  itemId: string;
+  sku: string;
+  name: string;
+  category: string;
+  unit: string;
+  onHand: number;
+  reorderPoint: number;
+  suggestedQty: number;
+  unitCostCents: number | null;
+  /** Suggested quantity times unit cost; null when the item is not priced. */
+  lineCents: number | null;
+}
+
+/** Items at or below the reorder point, never the do-not-reorder ones. */
+export function getReorderList(db: Database): ReorderRow[] {
+  return all<Omit<ReorderRow, "suggestedQty" | "lineCents">>(
+    db,
+    `SELECT i.item_id AS itemId, p.sku, p.name, p.category, p.unit, i.on_hand AS onHand,
+            i.reorder_point AS reorderPoint, i.unit_cost_cents AS unitCostCents
+     FROM inventory i JOIN price_items p ON p.id = i.item_id
+     WHERE i.on_hand <= i.reorder_point AND i.do_not_reorder = 0
+     ORDER BY p.sort_order`,
+  ).map((r) => {
+    const suggestedQty = suggestedOrderQty(r.onHand, r.reorderPoint);
+    return { ...r, suggestedQty, lineCents: r.unitCostCents === null ? null : suggestedQty * r.unitCostCents };
+  });
+}
+
+export interface InventoryMoveLineRow extends InventoryMoveLine {
+  name: string;
+  unit: string;
+}
+
+export interface InventoryMoveRow extends Omit<InventoryMove, "lines"> {
+  lines: InventoryMoveLineRow[];
+  jobNumber: string | null;
+  jobCustomer: string | null;
+  orderNumber: string | null;
+}
+
+export interface InventoryMoveFilter {
+  jobId?: string | null;
+  orderId?: string | null;
+  itemId?: string | null;
+  limit?: number | null;
+}
+
+/** Stock moves with their lines, newest first. */
+export function getInventoryMoves(db: Database, filter: InventoryMoveFilter = {}): InventoryMoveRow[] {
+  const params = { $jobId: filter.jobId, $orderId: filter.orderId, $itemId: filter.itemId };
+  const where = `($jobId IS NULL OR m.job_id = $jobId) AND ($orderId IS NULL OR m.order_id = $orderId)
+    AND ($itemId IS NULL OR EXISTS (SELECT 1 FROM inventory_move_lines x WHERE x.move_id = m.id AND x.item_id = $itemId))`;
+  const moves = all<Omit<InventoryMoveRow, "lines">>(
+    db,
+    `SELECT m.id, m.type, m.moved_on AS movedOn, m.job_id AS jobId, j.number AS jobNumber, j.customer AS jobCustomer,
+            m.order_id AS orderId, o.number AS orderNumber, m.note
+     FROM inventory_moves m
+     LEFT JOIN jobs j ON j.id = m.job_id
+     LEFT JOIN material_orders o ON o.id = m.order_id
+     WHERE ${where}
+     ORDER BY m.moved_on DESC, CAST(m.id AS INTEGER) DESC
+     LIMIT $limit`,
+    { ...params, $limit: filter.limit ?? -1 },
+  );
+  const lines = all<InventoryMoveLineRow & { moveId: string }>(
+    db,
+    `SELECT l.move_id AS moveId, l.item_id AS itemId, l.qty, l.counted_qty AS countedQty, p.name, p.unit
+     FROM inventory_move_lines l
+     JOIN inventory_moves m ON m.id = l.move_id
+     JOIN price_items p ON p.id = l.item_id
+     WHERE ${where}
+     ORDER BY l.move_id, p.sort_order`,
+    params,
+  );
+  const byMove = new Map<string, InventoryMoveLineRow[]>();
+  for (const { moveId, ...line } of lines) byMove.set(moveId, [...(byMove.get(moveId) ?? []), line]);
+  return moves.map((m) => ({ ...m, lines: byMove.get(m.id) ?? [] }));
+}
+
+export interface MoveInput {
+  type: Extract<InventoryMoveType, "pull" | "return">;
+  jobId: string;
+  /** ISO date; defaults to the demo date. */
+  movedOn?: string;
+  note?: string;
+  lines: { itemId: string; qty: number }[];
+}
+
+function nextMoveId(db: Database): string {
+  const next = one<{ id: number }>(db, "SELECT COALESCE(MAX(CAST(id AS INTEGER)), 8000) + 1 AS id FROM inventory_moves");
+  return String(next?.id ?? 8001);
+}
+
+/** Runs `fn` in a transaction and rolls back (re-throwing) if it fails. */
+function inTransaction<T>(db: Database, fn: () => T): T {
+  db.run("BEGIN");
+  try {
+    const result = fn();
+    db.run("COMMIT");
+    return result;
+  } catch (err) {
+    db.run("ROLLBACK");
+    throw err;
+  }
+}
+
+function insertMove(db: Database, move: { id: string; type: InventoryMoveType; movedOn: string; jobId: string | null; orderId: string | null; note: string }): void {
+  exec(
+    db,
+    "INSERT INTO inventory_moves (id, type, moved_on, job_id, order_id, note) VALUES ($id, $type, $movedOn, $jobId, $orderId, $note)",
+    { $id: move.id, $type: move.type, $movedOn: move.movedOn, $jobId: move.jobId, $orderId: move.orderId, $note: move.note },
+  );
+}
+
+function insertMoveLine(db: Database, moveId: string, itemId: string, qty: number, countedQty: number | null = null): void {
+  // The trigger on this table changes on hand.
+  exec(db, "INSERT INTO inventory_move_lines (move_id, item_id, qty, counted_qty) VALUES ($moveId, $itemId, $qty, $countedQty)", {
+    $moveId: moveId, $itemId: itemId, $qty: qty, $countedQty: countedQty,
+  });
+}
+
+/**
+ * Log a pull (warehouse to job) or a return (job to warehouse). Duplicate items are added together.
+ * A pull larger than the stock on hand is rejected and nothing is written. Returns the new move id.
+ */
+export function logInventoryMove(db: Database, input: MoveInput): string {
+  const merged = new Map<string, number>();
+  for (const l of input.lines) {
+    if (!Number.isInteger(l.qty) || l.qty <= 0) throw new Error("Each quantity must be a whole number above zero.");
+    merged.set(l.itemId, (merged.get(l.itemId) ?? 0) + l.qty);
+  }
+  if (!merged.size) throw new Error("Add at least one item.");
+  return inTransaction(db, () => {
+    if (input.type === "pull") {
+      for (const [itemId, qty] of merged) {
+        const row = one<{ onHand: number; name: string }>(
+          db,
+          "SELECT i.on_hand AS onHand, p.name FROM inventory i JOIN price_items p ON p.id = i.item_id WHERE i.item_id = $id",
+          { $id: itemId },
+        );
+        if (!row) throw new Error(`${itemId} is not a stocked item.`);
+        if (qty > row.onHand) throw new Error(`Only ${row.onHand} of ${row.name} on hand.`);
+      }
+    }
+    const id = nextMoveId(db);
+    insertMove(db, { id, type: input.type, movedOn: input.movedOn ?? DEMO_TODAY, jobId: input.jobId, orderId: null, note: (input.note ?? "").trim() });
+    for (const [itemId, qty] of merged) insertMoveLine(db, id, itemId, qty);
+    return id;
+  });
+}
+
+export interface CountResult {
+  moveId: string;
+  /** Counted minus what the system had. Negative = stock was short. */
+  difference: number;
+}
+
+/** Save a physical count as an `adjustment` move. A count that matches stock on hand writes nothing and is rejected. */
+export function recordCount(db: Database, input: { itemId: string; counted: number; movedOn?: string; note?: string }): CountResult {
+  if (!Number.isInteger(input.counted) || input.counted < 0) throw new Error("The count must be a whole number, zero or more.");
+  return inTransaction(db, () => {
+    const row = one<{ onHand: number }>(db, "SELECT on_hand AS onHand FROM inventory WHERE item_id = $id", { $id: input.itemId });
+    if (!row) throw new Error(`${input.itemId} is not a stocked item.`);
+    const difference = input.counted - row.onHand;
+    if (difference === 0) throw new Error("The count matches stock on hand, so there is nothing to adjust.");
+    const id = nextMoveId(db);
+    insertMove(db, { id, type: "adjustment", movedOn: input.movedOn ?? DEMO_TODAY, jobId: null, orderId: null, note: (input.note ?? "Count adjustment").trim() });
+    insertMoveLine(db, id, input.itemId, difference, input.counted);
+    return { moveId: id, difference };
+  });
+}
+
+export interface ReceiveResult {
+  /** The receive move, or null when nothing was stocked or the order was already delivered. */
+  moveId: string | null;
+  /** True when the order was already delivered: nothing was changed. */
+  alreadyReceived: boolean;
+  received: { itemId: string; name: string; qty: number; unit: string }[];
+  /** Order lines for items that are not stock-tracked (special order). */
+  skipped: { description: string; qty: number }[];
+}
+
+/**
+ * Mark an order delivered and receive its stocked lines into inventory, in one transaction.
+ * Safe to call twice: a delivered order is left alone, so stock can never be received twice
+ * (the unique index on `inventory_moves.order_id` backs this up). Lines for items that are not
+ * stock-tracked are skipped and reported.
+ */
+export function receiveMaterialOrder(db: Database, orderId: string): ReceiveResult {
+  const order = one<{ number: string; status: MaterialOrderStatus }>(db, "SELECT number, status FROM material_orders WHERE id = $id", { $id: orderId });
+  if (!order) throw new Error(`No material order ${orderId}.`);
+  if (order.status === "delivered") return { moveId: null, alreadyReceived: true, received: [], skipped: [] };
+  return inTransaction(db, () => {
+    const received = all<ReceiveResult["received"][number]>(
+      db,
+      `SELECT l.item_id AS itemId, p.name, SUM(l.qty) AS qty, p.unit
+       FROM material_order_lines l
+       JOIN inventory i ON i.item_id = l.item_id
+       JOIN price_items p ON p.id = l.item_id
+       WHERE l.order_id = $id GROUP BY l.item_id ORDER BY p.sort_order`,
+      { $id: orderId },
+    );
+    const skipped = all<ReceiveResult["skipped"][number]>(
+      db,
+      `SELECT l.description, l.qty FROM material_order_lines l
+       WHERE l.order_id = $id AND l.item_id NOT IN (SELECT item_id FROM inventory) ORDER BY l.position`,
+      { $id: orderId },
+    );
+    let moveId: string | null = null;
+    if (received.length) {
+      moveId = nextMoveId(db);
+      insertMove(db, { id: moveId, type: "receive", movedOn: DEMO_TODAY, jobId: null, orderId, note: `Order ${order.number} delivered` });
+      for (const r of received) insertMoveLine(db, moveId, r.itemId, r.qty);
+    }
+    exec(db, "UPDATE material_orders SET status = 'delivered' WHERE id = $id", { $id: orderId });
+    return { moveId, alreadyReceived: false, received, skipped };
+  });
 }
