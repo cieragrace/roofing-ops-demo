@@ -89,7 +89,7 @@ export function GmTracker() {
       </Card>
 
       <Card title="Project managers by stage" padding="none" className="mb-6">
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Project manager by stage matrix, scrolls sideways on small screens">
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Project manager by stage matrix, scrolls sideways on small screens">
           <table className="w-full min-w-[44rem] border-collapse text-sm">
             <caption className="sr-only">Jobs per project manager and stage</caption>
             <thead>
